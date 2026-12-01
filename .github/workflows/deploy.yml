@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -34,32 +35,122 @@ jobs:
 
       - name: Wait for uploaded Pages artifact
         env:
+          GH_TOKEN: ${{ github.token }}
           PAGES_ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
         shell: bash
         run: |
-          if [[ ! "$PAGES_ARTIFACT_ID" =~ ^[0-9]+$ ]]; then
-            echo "::error::Pages upload did not return an artifact ID"
-            exit 1
-          fi
+          node --input-type=module <<'NODE'
+          const { GH_TOKEN, GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID, PAGES_ARTIFACT_ID } = process.env;
+          if (!/^\d+$/.test(PAGES_ARTIFACT_ID ?? '')) {
+            throw new Error('Pages upload did not return an artifact ID');
+          }
+          if (!GH_TOKEN) throw new Error('GitHub Actions token is unavailable');
 
-          artifact_url="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages"
-          for attempt in {1..6}; do
-            echo "Checking Pages artifact $PAGES_ARTIFACT_ID (attempt $attempt/6)"
-            if artifacts=$(curl --fail --silent --show-error --max-time 10 "$artifact_url") &&
-               jq -e --arg id "$PAGES_ARTIFACT_ID" '.artifacts | any(.name == "github-pages" and (.id | tostring) == $id and .expired == false)' <<< "$artifacts" >/dev/null; then
-              echo "GitHub REST API can see Pages artifact $PAGES_ARTIFACT_ID"
-              sleep 10
-              exit 0
-            fi
+          const url = `${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=github-pages`;
+          const deadline = Date.now() + 120_000;
+          const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+          let artifactFound = false;
 
-            if (( attempt < 6 )); then
-              sleep 10
-            fi
-          done
+          while (Date.now() < deadline) {
+            let response;
+            let delay = 10_000;
+            try {
+              response = await fetch(url, {
+                headers: {
+                  Authorization: `Bearer ${GH_TOKEN}`,
+                  Accept: 'application/vnd.github+json',
+                },
+                signal: AbortSignal.timeout(Math.max(1, Math.min(10_000, deadline - Date.now()))),
+              });
+            } catch (error) {
+              console.log(`Artifact API network error or timeout (${error.name}); retrying`);
+            }
 
-          echo "::error::GitHub REST API did not list this run's uploaded Pages artifact"
-          exit 1
+            if (response?.status === 200) {
+              const body = await response.json().catch(() => null);
+              if (!Array.isArray(body?.artifacts)) {
+                console.log('Artifact API returned HTTP 200 with an invalid artifact list; retrying');
+              } else if (body.artifacts.some(artifact =>
+                artifact.name === 'github-pages' && String(artifact.id) === PAGES_ARTIFACT_ID &&
+                artifact.expired === false
+              )) {
+                console.log(`GitHub REST API can see Pages artifact ${PAGES_ARTIFACT_ID}`);
+                artifactFound = true;
+                await sleep(10_000);
+                break;
+              } else {
+                console.log(`Artifact API returned HTTP 200; Pages artifact ${PAGES_ARTIFACT_ID} is not listed yet`);
+              }
+            } else if (response?.status === 403 || response?.status === 429) {
+              const retryAfter = response.headers.get('retry-after');
+              const remaining = response.headers.get('x-ratelimit-remaining');
+              const reset = response.headers.get('x-ratelimit-reset');
+              const body = await response.json().catch(() => null);
+              const limited = response.status === 429 || retryAfter !== null || remaining === '0' ||
+                /rate limit|abuse/i.test(body?.message ?? '');
+              if (!limited) throw new Error('Artifact API returned HTTP 403; check Actions read permission');
+
+              const waits = [];
+              if (/^\d+$/.test(retryAfter ?? '')) waits.push(Number(retryAfter) * 1000);
+              if (remaining === '0' && /^\d+$/.test(reset ?? '')) waits.push(Number(reset) * 1000 - Date.now());
+              delay = waits.length ? Math.max(1_000, ...waits) : 60_000;
+              console.log(`Artifact API rate limit (HTTP ${response.status}); required wait ${Math.ceil(delay / 1000)}s`);
+            } else if (response) {
+              const { status } = response;
+              await response.body?.cancel().catch(() => {});
+              if (status !== 408 && status < 500) throw new Error(`Artifact API returned HTTP ${status}`);
+              console.log(`Artifact API returned HTTP ${status}; retrying`);
+            }
+
+            if (delay >= deadline - Date.now()) break;
+            await sleep(delay);
+          }
+
+          if (!artifactFound) {
+            throw new Error(`Could not confirm Pages artifact ${PAGES_ARTIFACT_ID} within the 120s retry window`);
+          }
+          NODE
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Verify published config snapshot
+        timeout-minutes: 12
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile } from 'node:fs/promises';
+
+          const expected = await readFile('data/config.json');
+          const { success, updatedAt } = JSON.parse(expected);
+          if (success !== true) throw new Error('The config snapshot in this commit is invalid');
+
+          const url = 'https://probroavocado.com/data/config.json';
+          const deadline = Date.now() + 660_000;
+          let verified = false;
+          while (Date.now() < deadline) {
+            try {
+              const response = await fetch(url, {
+                headers: { 'Cache-Control': 'no-cache' },
+                signal: AbortSignal.timeout(Math.max(1, Math.min(10_000, deadline - Date.now()))),
+              });
+              if (response.ok && expected.equals(Buffer.from(await response.arrayBuffer()))) {
+                console.log(`Published config matches commit ${process.env.GITHUB_SHA} (${updatedAt})`);
+                verified = true;
+                break;
+              }
+              if (!response.ok) await response.body?.cancel().catch(() => {});
+              console.log(response.ok ? 'Public config has not caught up yet' : `Public config returned HTTP ${response.status}`);
+            } catch (error) {
+              console.log(`Public config network error or timeout (${error.name}); retrying`);
+            }
+
+            const delay = Math.min(15_000, deadline - Date.now());
+            if (delay > 0) await new Promise(resolve => setTimeout(resolve, delay));
+          }
+
+          if (!verified) {
+            throw new Error(`Public config did not match commit ${process.env.GITHUB_SHA} (${updatedAt}) within 11 minutes`);
+          }
+          NODE
