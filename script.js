@@ -540,6 +540,22 @@ const 運費欄位定義 = {
   黑貓離島大: '黑貓配送離島七斤(包含)以上'
 };
 
+const 配送運費鍵 = {
+  post: ['郵寄小', '郵寄大', '郵寄離島小', '郵寄離島大'],
+  '711': ['711運費'],
+  blackcat: ['黑貓小', '黑貓大', '黑貓離島小', '黑貓離島大']
+};
+
+function 讀取運費值_(raw) {
+  if (typeof raw === 'string' && /^\d+(?:\.\d+)?$/.test(raw.trim())) raw = Number(raw);
+  return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? raw : undefined;
+}
+
+function 配送運費已設定_(method) {
+  return Object.prototype.hasOwnProperty.call(配送運費鍵, method) &&
+    配送運費鍵[method].every(key => 運費表[key] !== undefined);
+}
+
 // ---------- 以下全部由上面衍生，不要手動維護 ----------
 const 限重表 = {};
 const 配送名稱 = {};
@@ -910,7 +926,9 @@ function applyStaticTables(data) {
   商品分類.forEach(cat => { 價格表[normKey(cat.name)] = cfgNum(data, cat.priceKey); });
 
   運費表 = {};
-  Object.keys(運費欄位定義).forEach(k => { 運費表[k] = cfgNum(data, 運費欄位定義[k]); });
+  Object.keys(運費欄位定義).forEach(k => {
+    運費表[k] = 讀取運費值_(cfgGet(data, 運費欄位定義[k]));
+  });
 
   // ⚠️ 這裡要區分兩種「單價 = 0」，它們數值上完全一樣但意義相反：
   //
@@ -978,8 +996,9 @@ function applySwitchesToDom() {
     const el = document.getElementById(id);
     if (!el) return;
     const 開 = shippingSwitch[method] === '開';
-    el.disabled = !開;
-    el.textContent = 開 ? onText : offText;
+    const 運費已設定 = 配送運費已設定_(method);
+    el.disabled = !開 || !運費已設定;
+    el.textContent = 開 ? (運費已設定 ? onText : 配送名稱[method] + '（運費設定中）') : offText;
   };
   設定配送選項('opt-post', 'post', '📫 中華郵政 (限重10斤內)', '📫 中華郵政（目前不支援）');
   設定配送選項('opt-711', '711', '🏪 7-11 超商取件 (限重7斤內)', '🏪 7-11（目前不支援）');
@@ -1717,7 +1736,8 @@ function renderPriceMenu() {
   };
   Object.keys(運費顯示位置).forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.innerText = cfgNum(cfg, 運費欄位定義[運費顯示位置[id]]);
+    const fee = 讀取運費值_(cfgGet(cfg, 運費欄位定義[運費顯示位置[id]]));
+    if (el) el.innerText = fee === undefined ? '—' : fee;
   });
 }
 
@@ -1895,7 +1915,7 @@ function calculateCartTotal() {
   const limit = 限重表[method];
   const feeOf = 建立運費函式(method, isIsland);
 
-  if (limit && feeOf && Object.keys(cart).length > 0) {
+  if (limit && feeOf && 配送運費已設定_(method) && Object.keys(cart).length > 0) {
     const units = 購物車單位清單();
     合併方案 = 計算裝箱(units, limit, feeOf);
     分開方案 = 每件一箱(units, feeOf);
@@ -2506,6 +2526,11 @@ async function submitOrder(e) {
     calculateCartTotal();
     return;
   }
+  if (shippingMethod && !配送運費已設定_(shippingMethod)) {
+    customAlert('此配送方式的運費設定正在維護，請改選其他配送方式或稍候再試。');
+    applySwitchesToDom();
+    return;
+  }
 
   if (!n || !p) { customAlert('☝️請填寫收件人姓名與電話！'); return; }
   if (n.length > 40) { customAlert('☝️ 姓名長度超過限制，請確認填寫內容'); return; }
@@ -2854,7 +2879,7 @@ function 安全送單提示_(error) {
   const turnstile = turnstileErrorText_(raw);
   if (turnstile) return turnstile;
   // Only recognized customer-facing validation messages may pass through.
-  if (/^(目前暫停接單|商品尚未開賣|購物車是空的|缺少收件人|配送方式不合法|系統目前非常忙碌|「.*」目前暫停服務)/.test(raw)) return raw;
+  if (/^(目前暫停接單|商品尚未開賣|購物車是空的|購物車品項重複|缺少收件人|配送方式不合法|此配送方式的運費設定正在維護|付款識別資料不完整|結帳服務正在維護|系統目前非常忙碌|「.*」目前暫停服務)/.test(raw)) return raw;
   return '目前無法完成這次送出，請確認資料與庫存；若仍有問題，請透過 LINE 聯繫我們';
 }
 function 排程確認送單_() {
