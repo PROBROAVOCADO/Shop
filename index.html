@@ -46,7 +46,7 @@
 
     <title>波波酪梨｜線上訂購</title>
     <!-- 2026-08-29：v16 優惠申請與審核狀態版面 -->
-    <link rel="stylesheet" href="style.css?v=30">
+    <link rel="stylesheet" href="style.css?v=20261217r1">
   </head>
 
   <body>
@@ -90,11 +90,7 @@
     不適用七日無條件退貨；請確認姓名、電話及收件資料正確，商品瑕疵或運送損壞仍依法協助處理。
   </p>
 
-  <div class="button-group">
-    <button id="order-enter-btn" class="btn-primary" onclick="handleOrderEnter()">
-      ✨ 我已同意，前往選購 👉
-    </button>
-  </div>
+  <p class="agree">點選下方任一按鈕，即表示同意上述政策</p><div class="button-group quickpair"><button id="order-enter-btn" class="btn-primary" onclick="handleOrderEnter()">🌱 瀏覽品種與價目表</button><button id="quick-order" class="btn-primary" disabled onclick="handleOrderEnter(true)">🛒 快速訂購 →</button></div>
 </div>
 
 <!-- ------ 第2頁 : 品種介紹頁面 ------ -->
@@ -117,9 +113,7 @@
   <div class="sub-title">Seasonal Price Menu</div>
   <div class="title-divider"></div>
 
-  <div class="price-note-warm">
-    ＊ 價格以「斤」為單位，實際金額將依訂購量自動計算
-  </div>
+  <div class="filters" id="price-filter"></div><div id="price-area" class="filters" hidden><button>本島</button><button>離島</button></div><div id="price-explain" class="price-note-warm" aria-live="polite"></div>
 
   <div id="price-menu-container"></div>
 
@@ -131,18 +125,18 @@
       <div class="shipping-method-block">
         <p class="shipping-title">📫 <strong>中華郵政宅配</strong><span class="shipping-payment-note">不提供貨到付款服務</span></p>
         <div class="shipping-row">
-          <span class="shipping-weight">3/5斤</span>
+          <span class="shipping-weight">未滿 7 斤</span>
           <span class="shipping-price">$<span id="ship-post-small"></span></span>
           <span class="shipping-island">
-            <span class="shipping-island-label">🏝️ 離島 3/5斤</span>
+            <span class="shipping-island-label">🏝️ 離島 未滿 7 斤</span>
             <span class="shipping-island-price">$<span id="ship-post-island-small"></span></span>
           </span>
         </div>
         <div class="shipping-row">
-          <span class="shipping-weight">7/10斤</span>
+          <span class="shipping-weight">7 至 10 斤</span>
           <span class="shipping-price">$<span id="ship-post-large"></span></span>
           <span class="shipping-island">
-            <span class="shipping-island-label">🏝️ 離島 7/10斤</span>
+            <span class="shipping-island-label">🏝️ 離島 7 至 10 斤</span>
             <span class="shipping-island-price">$<span id="ship-post-island-large"></span></span>
           </span>
         </div>
@@ -151,7 +145,7 @@
       <div class="shipping-method-block">
         <p class="shipping-title">🏪 <strong>7-11 超商取件</strong><span class="shipping-payment-note">不提供貨到付款服務</span></p>
         <div class="shipping-row">
-          <span class="shipping-weight">單筆固定</span>
+          <span class="shipping-weight">每箱固定</span>
           <span class="shipping-price">$<span id="ship-711"></span></span>
         </div>
       </div>
@@ -159,18 +153,18 @@
       <div class="shipping-method-block">
         <p class="shipping-title">🐈‍⬛ <strong>黑貓宅急便</strong><span class="shipping-payment-note">不提供貨到付款服務</span></p>
         <div class="shipping-row">
-          <span class="shipping-weight">3/5斤</span>
+          <span class="shipping-weight">未滿 7 斤</span>
           <span class="shipping-price">$<span id="ship-blackcat-small"></span></span>
           <span class="shipping-island">
-            <span class="shipping-island-label">🏝️ 離島 3/5斤</span>
+            <span class="shipping-island-label">🏝️ 離島 未滿 7 斤</span>
             <span class="shipping-island-price">$<span id="ship-blackcat-island-small"></span></span>
           </span>
         </div>
         <div class="shipping-row">
-          <span class="shipping-weight">7/10斤</span>
+          <span class="shipping-weight">7 至 10 斤</span>
           <span class="shipping-price">$<span id="ship-blackcat-large"></span></span>
           <span class="shipping-island">
-            <span class="shipping-island-label">🏝️ 離島 7/10斤</span>
+            <span class="shipping-island-label">🏝️ 離島 7 至 10 斤</span>
             <span class="shipping-island-price">$<span id="ship-blackcat-island-large"></span></span>
           </span>
         </div>
@@ -180,7 +174,7 @@
 
   <div class="button-group">
     <button class="btn-secondary" onclick="goToStep(2)">⬅️ 返回品種介紹</button>
-    <button class="btn-primary" onclick="goToStep(4)">🛒 前往訂購</button>
+    <button class="btn-primary" id="price-order" onclick="goToStep(4)">🛒 前往訂購</button>
   </div>
 </div>
 
@@ -213,13 +207,13 @@
 
   <!-- 懸浮購物車 -->
   <div id="floating-cart">
-    <div id="floating-cart-handle">
+    <div id="floating-cart-handle" role="button" tabindex="0" aria-expanded="false" aria-controls="floating-cart-content">
       <span class="cart-handle-label">🛒 購物車</span>
       <span class="cart-hint">點我開闔</span>
       <span class="cart-bar-summary" id="cart-bar-summary"></span>
     </div>
     <div id="floating-cart-content">
-      <div id="cart-note">⚠️ 本購物車為一箱出貨!</div>
+      <div id="cart-note">尚未選購商品</div>
       <div id="floating-cart-items"></div>
       <div id="floating-cart-totals">
         <div class="totals-divider"></div>
@@ -227,6 +221,7 @@
         <div id="floating-shipping">運費: $0</div>
         <div id="floating-total">總計: $0</div>
         <div id="cart-merge-option" style="display:none;"></div>
+<button type="button" class="btn-primary" id="cart-next" disabled>填寫收件資料 →</button>
       </div>
     </div>
   </div>
@@ -246,15 +241,14 @@
   </div>
 
   <!-- 訂購資料填寫 -->
-  <div class="info-block">
-    <p class="form-label">👤 收件人姓名</p>
+  <div class="info-block" id="receiver"><div class="ship-read">🚚 配送方式 <strong id="delivery-current"></strong><button type="button" onclick="shopEdit()">修改</button></div><div class="person-pair"><div><label class="form-label" for="cust-name">👤 收件人姓名</label>
     <input type="text" id="cust-name" placeholder="請輸入姓名" maxlength="40">
 
-    <p class="form-label">📞 連絡電話</p>
-    <input type="tel" id="cust-phone" placeholder="請輸入手機號碼" inputmode="numeric" maxlength="20">
+    </div><div><label class="form-label" for="cust-phone">📞 連絡電話</label>
+    <input type="tel" id="cust-phone" placeholder="請輸入手機號碼" inputmode="numeric" maxlength="20"></div></div>
 
     <div id="store-address-section" style="display:none;">
-      <p class="form-label">🏪 7-11 取件門市</p>
+      <label class="form-label" for="store-name">🏪 7-11 取件門市</label>
       <input type="text" id="store-name" placeholder="請填寫 7-11 門市名稱或門市編號" maxlength="60">
     </div>
 
@@ -280,7 +274,7 @@
       <input type="text" id="delivery-address" placeholder="請輸入詳細道路、巷弄、號樓" maxlength="100">
     </div>
 
-    <p class="form-label">✨ 小小許願區 (備註)</p>
+    <label class="form-label" for="order-note">✨ 小小許願區 (備註)<small id="note-length">0 / 300</small></label>
     <textarea id="order-note" maxlength="300"
       placeholder="有特殊出貨需求可以告訴我們&#10;（例如指定分箱方式、想對我們說的話blabla...）"></textarea>
   </div>
@@ -294,11 +288,12 @@
        aria-label="人機驗證"></div>
 
   <div class="button-group">
-    <button class="btn-secondary" id="order-back-btn" onclick="goToStep(3)">🥑 返回價格表</button>
-    <button class="btn-primary" id="submit-btn" onclick="submitOrder()">送出訂單 👉</button>
+    <button class="btn-secondary" id="order-back-btn" onclick="goToStep(shopFast?1:3)">🥑 返回價格表</button>
+    <button class="btn-primary" id="submit-btn" onclick="shopConfirm()">送出訂單 👉</button>
   </div>
 </div>
 
+<div hidden id="shop-toast" role="status"></div><dialog id="check-order"><div class="confirm-cart">🛒</div><h2>確認送出訂單？</h2><p id="confirm-detail"></p><p class="confirm-line">含運總計 <strong id="confirm-amount"></strong></p><div class="button-group"><button class="btn-secondary" onclick="this.closest('dialog').close()">返回修改</button><button id="check-send" class="btn-primary">確認送出</button></div></dialog>
 <dialog id="order-submitting-dialog" aria-labelledby="order-submitting-title" aria-describedby="order-submitting-note order-submitting-reminder">
   <div class="order-submitting-mark" aria-hidden="true">🥑</div>
   <h2 id="order-submitting-title">訂單送出中</h2>
@@ -344,10 +339,10 @@
   </div>
  
   <!-- 🧾 付款前先確認訂購人與收件內容。 -->
-  <div id="order-summary-card" class="info-block">
-    <h3 class="section-title">🧾 本次訂購內容</h3>
+  <div id="order-summary-card" class="info-block"><details id="receipt-details" open><summary>🧾 本次訂購內容</summary>
+    <!-- 訂購明細 -->
     <div id="order-summary-content"></div>
-    <div class="order-total-inside">
+    </details><div class="order-total-inside">
       總金額：
       <span id="final-amount-display">$0</span>
     </div>
@@ -396,7 +391,7 @@
      ⚡ v7：整組 inline style 改為 .lightbox-* class -->
 <div id="lightbox-overlay" class="lightbox-overlay" onclick="this.style.display='none'" style="display: none;">
   <div class="lightbox-inner">
-    <img id="lightbox-img" class="lightbox-img" src="" loading="lazy">
+    <button class="light-close" aria-label="關閉圖片">×</button><img id="lightbox-img" class="lightbox-img" src="" loading="lazy">
     <div class="lightbox-hint">✕ 點擊畫面任意處關閉</div>
   </div>
 </div>
@@ -464,6 +459,6 @@
     <!-- 📊 GA4 追蹤模組。必須在 script.js「之前」 -->
     <script src="analytics.js?v=2.4"></script>
   <!-- 2026-09-08：v30 訂單原始快照封存與成功頁載入佐證 -->
-  <script src="script.js?v=42"></script>
+  <script src="script.js?v=20261217r1"></script>
   </body>
 </html>

@@ -1010,6 +1010,7 @@ function applySwitchesToDom() {
 
 function updateEnterButton() {
   const btn = document.getElementById('order-enter-btn');
+  shopGate();
   if (!btn) return;
 
   const broken = window.APP_CONFIG && window.APP_CONFIG.priceConfigBroken;
@@ -1021,7 +1022,7 @@ function updateEnterButton() {
     btn.innerText = '🚫 現在暫停接單';
   } else {
     btn.classList.remove('is-disabled');
-    btn.innerText = '✨ 我已同意，前往選購 👉';
+    btn.innerText = '🌱 瀏覽品種與價目表';
   }
 }
 
@@ -1081,6 +1082,7 @@ function applyReleaseStatus(status) {
   const s = status || {};
   RELEASE.at = (s.releaseAt === null || s.releaseAt === undefined) ? null : Number(s.releaseAt);
   RELEASE.display = s.releaseTimeDisplay || s.releaseDisplay || '';
+  shopGate();
 }
 
 let releaseTickerTimer = null;
@@ -1093,6 +1095,7 @@ function startReleaseTicker() {
 
     if (nowReleased !== RELEASE.lastKnown) {
       RELEASE.lastKnown = nowReleased;
+      shopGate();
       renderProductList();
       renderPriceMenu();
       if (nowReleased) {
@@ -1471,8 +1474,11 @@ function showLoadingError() {
 // ========================================
 // 🧭 分頁切換
 // ========================================
-function goToStep(step) {
+function goToStep(step, back=false) {
   if (isSubmitting && step !== 5) return;
+  if(step===4 && (orderSwitch==='關'||window.APP_CONFIG?.priceConfigBroken||!isReleasedNow())){customAlert('目前尚未開放訂購，請稍後再試。');return}
+  shopPage(step,back);
+  document.body.classList.toggle('variety-view',step===2);
   document.querySelectorAll('.page-content').forEach(p => { p.style.display = 'none'; });
 
   const pageMap = {
@@ -1581,6 +1587,7 @@ document.addEventListener('DOMContentLoaded', () => {
     cartHandle.addEventListener('click', (e) => {
       isOpen = !isOpen;
       floatingCart.classList.toggle('show', isOpen);
+      cartHandle.setAttribute('aria-expanded',String(isOpen));if(isOpen)shopNode('shop-toast').hidden=true;
       e.stopPropagation();
     });
 
@@ -1594,6 +1601,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!window.matchMedia('(max-width: 767px)').matches) return;
       isOpen = false;
       floatingCart.classList.remove('show');
+      cartHandle.setAttribute('aria-expanded','false');
     });
   }
 });
@@ -1671,6 +1679,7 @@ function renderProductList() {
   });
 
   container.innerHTML = html;
+  updateStockDisplay();
 }
 
 function renderPriceMenu() {
@@ -1680,46 +1689,7 @@ function renderPriceMenu() {
   const cfg = (window.APP_CONFIG && window.APP_CONFIG.orderConfig) || {};
   const released = isReleasedNow();
 
-  const 區塊 = (title, 優級, 次級) => {
-    const 列 = cat => {
-      const 單價 = cfgNum(cfg, cat.priceKey);
-
-      // 🌱 單價為 0 = 非產季未販售：不顯示金額，只標示狀態
-      if (單價 <= 0) {
-        return cat.weights.map(w => `<div class="price-row">
-          <div class="price-col weight">${w} 斤裝</div>
-          <div class="price-col amount">—</div>
-          <div class="price-col stock unreleased-badge">🌱 非產季</div>
-        </div>`).join('');
-      }
-
-      return cat.weights.map(w => {
-        const key = stockKeyOf(cat.name, w);
-        return `<div class="price-row">
-          <div class="price-col weight">${w} 斤裝</div>
-          <div class="price-col amount">$${單價 * w}</div>
-          <div class="price-col stock" id="pm-stock-${key}">${priceMenuStockText(key, released)}</div>
-        </div>`;
-      }).join('');
-    };
-
-    return `
-      <div class="info-block price-info">
-        <h3 class="price-title">${title}</h3>
-        <div class="product-divider"></div>
-        <h4 class="price-subtitle">．優級．</h4>
-        <div class="price-divider">✦ ✦ ✦</div>
-        ${列(優級)}
-        <div style="height:26px;"></div>
-        <h4 class="price-subtitle">．次級．</h4>
-        <div class="price-divider">✦ ✦ ✦</div>
-        ${列(次級)}
-      </div>`;
-  };
-
-  container.innerHTML =
-    區塊('🥑 當季酪梨', 商品分類[0], 商品分類[1]) +
-    區塊('🥑 平克頓 & 哈斯', 商品分類[2], 商品分類[3]);
+  container.innerHTML=shopPriceBoard(cfg,released);
 
   // 價目表上的運費數字。id 對應到 運費欄位定義 的內部名稱，
   // 欄位名稱不在這裡重複寫，統一由上方的定義區提供。
@@ -1758,6 +1728,7 @@ function priceMenuStockText(key, released) {
 // 🛒 購物車
 // ========================================
 function updateCart(key, deltaQty, weight, displayName) {
+  if(isSubmitting)return;
   if (!cart[key] && deltaQty <= 0) return;
 
   if (!isReleasedNow()) {
@@ -1781,7 +1752,6 @@ function updateCart(key, deltaQty, weight, displayName) {
     return;
   }
 
-  const prevQty = currentQty;
   const unitPrice = 查單價(displayName);
 
   if (newQty === 0) delete cart[key];
@@ -1789,9 +1759,10 @@ function updateCart(key, deltaQty, weight, displayName) {
 
   // 📦 總重不再有限制：超過單箱上限會自動拆成多箱，每箱各算一次運費。
   //    單一規格超過上限的情況由 renderProductList 停用按鈕擋掉。
-  recalcTotalWeight();
   splitShipping = false;   // 購物車一有變動就重置回合併（靜默）
   refreshCartUI();
+  shopNode('order-data-confirm').checked=false;
+  shopToast((deltaQty>0?'✓ 已加入購物車 · ':'已更新 · ')+weight+' 斤裝 × '+newQty);
 }
 
 function refreshCartUI() {
@@ -1802,7 +1773,6 @@ function refreshCartUI() {
   });
   updateStockDisplay();
   calculateCartTotal();
-  updateFloatingCart();
 }
 
 // ⚡ 只更新數字與按鈕狀態，不重建整塊 innerHTML。
@@ -1820,10 +1790,10 @@ function updateStockDisplay() {
       if (qtyEl) qtyEl.innerText = usedQty;
 
       const stockEl = document.getElementById('stock-' + key);
-      if (stockEl && released) stockEl.innerText = `剩 ${remaining}`;
+      if(stockEl && released && qtyEl) stockEl.innerText = availableForRow(stockMap,key)?'剩 '+remaining:'售罄';
 
       const plusBtn = document.getElementById('plus-' + key);
-      if (plusBtn) plusBtn.disabled = remaining <= 0;
+      if (plusBtn) {plusBtn.disabled=remaining<=0; shopRow(plusBtn,usedQty,availableForRow(stockMap,key));}
 
       const pmEl = document.getElementById('pm-stock-' + key);
       if (pmEl) pmEl.innerText = priceMenuStockText(key, released);
@@ -1847,6 +1817,8 @@ function trimCartToStock() {
   });
 
   if (調整.length === 0) return false;
+  shopNode('order-data-confirm').checked=false;
+  if(shopNode('check-order').open)shopNode('check-order').close();
 
   recalcTotalWeight();
 
@@ -1863,6 +1835,7 @@ function trimCartToStock() {
 }
 
 function handleShippingChange() {
+  shopNode('order-data-confirm').checked=false;
   const method = document.getElementById('shipping-method').value;
 
   // 配送方式一變就重置分箱選擇（靜默，不跳提示 —— 勾選框就在畫面上，看得到它彈回去）
@@ -1936,6 +1909,7 @@ function calculateCartTotal() {
 
 // ☐ 分開寄出。只由客人主動勾選改變，其餘任何變動都會重置回合併。
 function toggleSplitShipping(on) {
+  shopNode('order-data-confirm').checked=false;
   splitShipping = !!on;
   calculateCartTotal();
 }
@@ -1980,7 +1954,9 @@ function updateFloatingCart() {
   const barSummary = document.getElementById('cart-bar-summary');
   if (barSummary) {
     const 件數 = visibleItems.reduce((n, i) => n + i.qty, 0);
-    barSummary.textContent = 件數 > 0 ? `${件數} 項　$${finalTotal}` : '尚未選購';
+    barSummary.textContent=件數?件數+' 份　含運 $'+finalTotal:'尚未選購';
+    shopNode('cart-note').textContent=件數?件數+' 份 · 共 '+totalWeight+' 斤 · '+finalBoxCount+' 箱':'尚未選購商品';
+    shopNode('cart-next').disabled=!件數;
     barSummary.classList.toggle('is-empty', 件數 === 0);
   }
 }
@@ -2018,7 +1994,7 @@ function renderSplitOption() {
 
   box.style.display = 'block';
   box.innerHTML =
-    `<label class="cart-split-label">
+    `<div class="save-note">合併寄送可省 $${省下} 運費</div><label class="cart-split-label">
        <input type="checkbox" id="cart-split-check" ${splitShipping ? 'checked' : ''}
               onchange="toggleSplitShipping(this.checked)">
        <span>分開寄出，共 ${分開方案.boxes.length} 箱（運費 $${分開方案.fee}）</span>
@@ -2028,27 +2004,110 @@ function renderSplitOption() {
 // ========================================
 // 🥑 品種頁
 // ========================================
-function renderVarieties() {
-  const container = document.getElementById('varieties-container');
-  if (!container) return;
+/* 品種頁 C 模式。獨立欄位優先，只從 B 欄有明確標記的文字擷取資料。 */
+function varietyCardData(v) {
+  const clean = x => String(x ?? '').trim();
+  const raw = clean(v.name).replace(/[【】🥑]/gu, '').trim();
+  const match = raw.match(/^(.+?[\u3400-\u9fff])\s*([A-Za-z][A-Za-z .'-]*)$/);
+  const name = match ? match[1] : raw;
+  const english = clean(v.english) || (match ? match[2] : '');
+  let season = clean(v.season), weight = clean(v.weight), fat = clean(v.fat);
+  const intro = clean(v.intro);
+  const weightRE = /(?:平均)?果重\s*[:：]?\s*約?\s*[\d,.]+(?:\s*(?:公克|g)?\s*[-－–—~～至]\s*[\d,.]+)?\s*(?:公克|g)/i;
+  const fatRE = /(?:粗脂肪|脂肪|油脂)(?:含量|量)?\s*[:：]?\s*約?\s*[\d.]+(?:\s*[%％]?\s*[-－–—~～至]\s*[\d.]+)?\s*[%％]/;
+  const seasonRE = /^(?:產期|採收期|採摘月份)\s*[:：]\s*([^，,。；;]+)/;
+  const notes = [];
+  for (const line of clean(v.feature).split(/\r?\n/)) {
+    let s = line.trim().replace(/^[‧•·]\s*/, '');
+    if (!s) continue;
+    const period = s.match(seasonRE);
+    if (period) {
+      season ||= period[1].trim();
+      s = s.slice(period[0].length);
+    }
+    if (/^(?:平均果重|果重|粗脂肪|脂肪|油脂)/.test(s)) {
+      s = s.replace(weightRE, m => {
+        weight ||= m.slice(m.search(/\d/)).replace(/[-－—~～至]/g,'–').replace(/\s*(?:公克|g)$/i,' g');
+        return '';
+      }).replace(fatRE, m => {
+        fat ||= m.slice(m.search(/\d/)).replace(/[-－—~～至]/g,'–').replace(/％/g,'%');
+        return '';
+      });
+    }
+    s = s.replace(/^[\s,，。；;、]+|[\s,，；;、]+$/g, '');
+    if (s) notes.push(s);
+  }
+  return {name, english, season, weight, fat, intro, body: notes.join('\n\n')};
+}
 
-  const data = window.allVarieties || (window.APP_CONFIG && window.APP_CONFIG.varieties) || [];
-  if (data.length === 0) {
-    container.innerHTML = '<p class="loading-note">目前尚無當季品種資訊。🥑</p>';
+function renderVarieties() {
+  const root = document.getElementById('varieties-container');
+  if (!root) return;
+  const items = window.allVarieties || window.APP_CONFIG?.varieties || [];
+  root.replaceChildren();
+  function add(parent, tag, text, cls) {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text) el.textContent = text;
+    parent.appendChild(el);
+    return el;
+  }
+  if (!items.length) {
+    add(root,'p','目前尚無當季品種資訊。🥑','loading-note');
     return;
   }
-
-  container.innerHTML = data.map(v => {
-    const imgSrc = resolveImageUrl(v.img, 900);
-    return `
-      <div class="info-block">
-        ${imgSrc ? `<div class="variety-images"><img src="${imgSrc}" class="avocado-img" loading="lazy" onclick="showLightbox('${imgSrc}')"></div>` : ''}
-        <h3 class="variety-title">${v.name}</h3>
-        <div class="product-divider"></div>
-        <p style="white-space:pre-wrap;">${v.feature || ''}</p>
-      </div>`;
-  }).join('');
+  const observer = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('in');
+        observer.unobserve(entry.target);
+      }
+    });
+  }) : null;
+  const num = x => String(x).padStart(2,'0');
+  items.forEach((v, i) => {
+    const item = varietyCardData(v);
+    const index = num(i+1) + ' / ' + num(items.length);
+    const card = add(root,'article');
+    const src = resolveImageUrl(v.img, 900);
+    if (src) {
+      const fig = add(card,'figure','','variety-images');
+      fig.tabIndex = 0;
+      fig.setAttribute('role','button');
+      fig.setAttribute('aria-label','放大' + item.name + '照片');
+      const img = add(fig,'img','','avocado-img');
+      img.alt = item.name;
+      img.referrerPolicy = 'no-referrer';
+      img.loading = 'lazy';
+      img.onerror = () => { fig.remove(); card.classList.add('no-photo'); };
+      img.src = src;
+      add(fig,'b',index);
+      fig.onclick = () => showLightbox(src);
+      fig.onkeydown = e => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fig.click(); }
+      };
+    } else card.classList.add('no-photo');
+    const section = add(card,'section');
+    add(section,'small',index);
+    const title = add(section,'h3',item.name);
+    if (item.english) add(title,'i',item.english);
+    const facts = [item.season,item.weight,item.fat && '脂肪 ' + item.fat].filter(Boolean);
+    if (facts.length) {
+      const row = add(section,'div','','stats');
+      facts.forEach(value => add(row,'span',value));
+    }
+    if (item.intro) add(section,'p',item.intro);
+    if (item.body && item.body !== item.intro) {
+      if (item.intro) {
+        const more = add(section,'details');
+        add(more,'summary','完整品種介紹');
+        add(more,'p',item.body);
+      } else add(section,'p',item.body);
+    }
+    observer?.observe(card);
+  });
 }
+
 
 
 // ========================================
@@ -2102,6 +2161,7 @@ function initShippingAddressToggle() {
 // 現在不擋了，留著會讓客人以為填了也沒用而直接離開。
 // 未來若要加，會做成後台可控文案（跟 #shipping-note / #spec-note 同一套機制）。
 function updateAddressSection() {
+  shopAddress();
   const method = document.getElementById('shipping-method').value;
   const postSection = document.getElementById('post-address-section');
   const storeSection = document.getElementById('store-address-section');
@@ -2355,7 +2415,7 @@ function applyLatestStockMap(rawStock) {
 // ========================================
 // 📬 送出訂單
 // ========================================
-function handleOrderEnter() {
+function handleOrderEnter(quick=false) {
   if (window.APP_CONFIG && window.APP_CONFIG.priceConfigBroken) {
     customAlert('⚠️ 系統設定正在維護中，暫時無法訂購，造成不便敬請見諒。');
     return;
@@ -2364,7 +2424,8 @@ function handleOrderEnter() {
     customAlert('目前為停止採收期，暫停接單中 🌱\n\n我們會於開放時第一時間公告，感謝您的體諒！');
     return;
   }
-  goToStep(2);
+  shopFast=quick===true;
+  goToStep(shopFast?4:2);
 }
 
 // 電話容錯：客人常常會填 0912-345-678 或帶空格
@@ -3828,6 +3889,9 @@ function 設定付款標題(title, sub) {
   const t = document.getElementById('pay-title');
   const s = document.getElementById('pay-subtitle');
   if (t) t.textContent = title;
+  const resultFirst=!['選擇付款方式','付款尚未完成'].includes(title);
+  shopNode('step5-payment-info').classList.toggle('result-first',resultFirst);
+  const detail=shopNode('receipt-details');if(detail.dataset.phase!==String(resultFirst)){detail.open=!resultFirst||innerWidth>900;detail.dataset.phase=String(resultFirst)}
   if (s) s.textContent = sub;
 }
 
@@ -4037,9 +4101,9 @@ function 渲染付款區塊(pay) {
       : '';
     設定付款標題(isAtm ? '請完成轉帳' : '請至超商繳費', 'AWAITING PAYMENT');
     設定狀態列(1);
- 
+    const amountWarning = !Number(pay.tradeAmt) ? '<p class="pay-warning-note">繳費金額尚未取得，請勿付款，請先聯絡我們確認。</p>' : '';
     box.innerHTML =
-      bankCodeWarning +
+      bankCodeWarning + amountWarning +
       '<div class="pay-field pay-account-card">' +
         bankCodeSection +
         '<div class="pay-field-part">' +
@@ -4050,7 +4114,7 @@ function 渲染付款區塊(pay) {
       '</div>' +
       '<div class="pay-field pay-amount-card">' +
         '<p class="pay-field-label">應繳金額</p>' +
-        '<p class="pay-field-value">NT$ ' + esc(pay.tradeAmt || '') + '</p>' +
+        '<p class="pay-field-value">NT$ ' + esc(pay.tradeAmt || '金額待確認') + '</p>' +
       '</div>' +
       (pay.expireDate
         ? '<p class="pay-expiry-note">繳費期限　' + esc(pay.expireDate) + '</p>'
@@ -4203,3 +4267,140 @@ async function 複製訂單連結(orderKey, paymentActionToken, btn) {
   }
   複製回饋_(btn, '保存訂單連結');
 }
+
+// 正式訂購介面。庫存、運費、憑證及金流仍使用既有資料流程。
+const shopNode=id=>document.getElementById(id)
+let shopFast=false,shopStep=1,shopPriceMode='',shopIsland=false,shopToastTimer
+function shopGate(){
+  const closed=orderSwitch==='關'||!!window.APP_CONFIG?.priceConfigBroken
+  const quick=shopNode('quick-order')
+  quick.disabled=closed||!isReleasedNow()
+  quick.textContent=closed?'暫停訂購':quick.disabled?'⏳ 尚未開賣':'🛒 快速訂購 →'
+  shopNode('price-order').disabled=quick.disabled
+}
+function shopToast(message){
+  const node=shopNode('shop-toast')
+  clearTimeout(shopToastTimer)
+  node.textContent=message
+  node.hidden=false
+  shopToastTimer=setTimeout(()=>node.hidden=true,2800)
+}
+function shopPage(step,back){
+  const last=shopStep
+  shopStep=step;shopNode('shop-toast').hidden=true
+  document.body.dataset.page=String(step)
+  if(shopNode('floating-cart').classList.contains('show'))shopNode('floating-cart-handle').click()
+  if(step===4){
+    shopNode('order-back-btn').textContent=shopFast?'← 返回首頁':'← 返回價目表'
+    if(Object.keys(cart).length)shopToast('購物車與填寫進度已保留')
+  }
+  if(!back&&step!==last){
+    try{
+      if(step===5||last===5||step===1)history.replaceState({shop:step},'',location.href)
+      else history.pushState({shop:step},'',location.href)
+    }catch(_){}
+  }
+}
+function shopPriceBoard(cfg,released){
+  const active=m=>shippingSwitch[m]==='開'&&配送運費已設定_(m)
+  if(!active(shopPriceMode))shopPriceMode=''
+  const modes=['','post','711','blackcat'].filter(m=>!m||active(m))
+  const chip=(m,label)=>'<button type="button" data-mode="'+m+'" aria-pressed="'+(shopPriceMode===m)+'">'+label+'</button>'
+  shopNode('price-filter').innerHTML=modes.map(m=>chip(m,m?'含'+({'711':'超取',post:'郵寄',blackcat:'黑貓'})[m]+'運費':'商品價')).join('')
+  const area=shopNode('price-area')
+  area.hidden=!shopPriceMode||shopPriceMode==='711'
+  Array.from(area.children).forEach((b,i)=>b.setAttribute('aria-pressed',String(i===+shopIsland)))
+  shopNode('price-explain').textContent=shopPriceMode?'每份單獨寄送的含運價，合併或分箱以購物車為準。':'每份售價，尚未包含運費。'
+  const rate=shopPriceMode?建立運費函式(shopPriceMode,shopIsland):()=>0
+  const block=(title,cats)=>{
+    const unit=c=>cfgNum(cfg,c.priceKey)
+    const head=cats.map((c,i)=>'<th scope="col">'+(i?'次級':'優級')+'<small>'+(unit(c)>0?'每斤 $'+unit(c):'非產季')+'</small></th>').join('')
+    const rows=cats[0].weights.map(w=>'<tr><th scope="row">'+w+' 斤裝</th>'+cats.map(c=>{
+      const key=stockKeyOf(c.name,w)
+      if(shopPriceMode&&w>限重表[shopPriceMode])return '<td>超過限重</td>'
+      return '<td><b>'+(unit(c)>0?'$'+(w*unit(c)+rate(w)).toLocaleString('zh-TW'):'—')+'</b><small id="pm-stock-'+key+'">'+priceMenuStockText(key,released)+'</small></td>'
+    }).join('')+'</tr>').join('')
+    return '<article class="info-block"><h3 class="price-title">🥑 '+title+'</h3><div class="product-divider"></div><table><thead><tr><th>規格</th>'+head+'</tr></thead><tbody>'+rows+'</tbody></table></article>'
+  }
+  document.querySelectorAll('#step3-price-list .shipping-method-block').forEach((b,i)=>b.hidden=!active(['post','711','blackcat'][i]))
+  return block('當季酪梨',商品分類.slice(0,2))+block('平克頓 & 哈斯',商品分類.slice(2,4))
+}
+function shopCheck(id){
+  const field=shopNode(id)
+  const ok=id==='cust-phone'?/^09\d{8}$/.test(normalizePhone(field.value)):field.value.trim().length>0
+  let hint=shopNode(id+'-msg')
+  if(!hint){
+    hint=document.createElement('small')
+    hint.className='field-msg'
+    hint.id=id+'-msg'
+    field.setAttribute('aria-describedby',hint.id)
+    ;(field.closest('.address-grid')||field).after(hint)
+  }
+  field.setAttribute('aria-invalid',String(!ok))
+  hint.textContent=ok?'':({'cust-phone':'請輸入 09 開頭的 10 碼手機號碼。','cust-name':'請填寫收件人姓名。','county':'請選擇縣市。','district':'請選擇行政區。','store-name':'請填寫取件門市。','delivery-address':'請填寫詳細地址。'})[id]
+  return ok
+}
+function shopAddress(){
+  const m=shopNode('shipping-method').value
+  shopNode('delivery-current').textContent=配送名稱[m]||'尚未選擇'
+}
+function shopEdit(){
+  if(shopNode('floating-cart').classList.contains('show'))shopNode('floating-cart-handle').click()
+  shopNode('shipping-method').focus({preventScroll:true})
+  shopNode('shipping-method').scrollIntoView({block:'center'})
+}
+function shopFingerprint(){
+  return JSON.stringify([cart,finalTotal,finalBoxCount,splitShipping,...['shipping-method','cust-name','cust-phone','county','district','delivery-address','store-name','order-note'].map(id=>shopNode(id).value)])
+}
+function shopConfirm(){
+  if(isSubmitting)return
+  if(讀取送單暫存_()){submitOrder();return}
+  if(!navigator.onLine){customAlert('網路連線中斷，訂單尚未送出。請保留此頁，連線恢復後再試。');return}
+  const method=shopNode('shipping-method').value
+  if(!method||shippingSwitch[method]!=='開'){shopEdit();customAlert('請先選擇可用的配送方式。');return}
+  if(!Object.keys(cart).length){customAlert('購物車還是空的，請先挑選商品。');return}
+  const invalid=['cust-name','cust-phone',...(method==='711'?['store-name']:['county','district','delivery-address'])].filter(id=>!shopCheck(id))
+  if(invalid.length){shopNode(invalid[0]).focus();return}
+  if(!shopNode('order-data-confirm').checked){shopNode('order-data-confirm').focus();shopToast('請先勾選確認收件資料正確');return}
+  calculateCartTotal()
+  const stamp=shopFingerprint(),d=shopNode('check-order')
+  shopNode('confirm-detail').textContent=shopNode('cust-name').value+' · '+(method==='711'?shopNode('store-name').value:shopNode('county').value+shopNode('district').value)+'\n'+配送名稱[method]+' · '+totalWeight+' 斤 · '+finalBoxCount+' 箱'
+  shopNode('confirm-amount').textContent='NT$ '+finalTotal.toLocaleString('zh-TW')
+  shopNode('check-send').onclick=()=>{
+    d.close()
+    if(stamp!==shopFingerprint()){shopNode('order-data-confirm').checked=false;customAlert('訂單資料有變動，請重新確認。');return}
+    submitOrder()
+  }
+  if(!d.showModal){if(confirm(shopNode('confirm-detail').textContent+'\n含運總計 '+shopNode('confirm-amount').textContent))submitOrder();return}
+  d.showModal()
+}
+document.addEventListener('DOMContentLoaded',()=>{
+  shopNode('price-filter').onclick=e=>{if(e.target.dataset.mode!==undefined){shopPriceMode=e.target.dataset.mode;renderPriceMenu()}}
+  shopNode('price-area').onclick=e=>{if(e.target.tagName==='BUTTON'){shopIsland=e.target===e.currentTarget.lastElementChild;renderPriceMenu()}}
+  const handle=shopNode('floating-cart-handle')
+  handle.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();handle.click()}}
+  shopNode('cart-next').onclick=()=>{shopNode('shop-toast').hidden=true;
+    if(shopNode('floating-cart').classList.contains('show'))handle.click()
+    shopNode('cust-name').focus({preventScroll:true})
+    shopNode('receiver').scrollIntoView({block:'start'})
+  }
+  for(const id of ['cust-name','cust-phone','store-name','county','district','delivery-address']){
+    const f=shopNode(id)
+    f.addEventListener('blur',()=>shopCheck(id))
+    f.addEventListener('input',()=>{if(f.hasAttribute('aria-invalid'))shopCheck(id)})
+  }
+  shopNode('order-note').addEventListener('input',e=>{shopNode('note-length').textContent=e.target.value.length+' / 300';shopNode('order-data-confirm').checked=false})
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){shopNode('lightbox-overlay').style.display='none';if(shopNode('floating-cart').classList.contains('show'))handle.click()}})
+  window.addEventListener('online',()=>{if(shopStep===4&&!isSubmitting)shopToast('網路已恢復，請核對訂單狀態')})
+  window.addEventListener('offline',()=>{if(shopStep===4)shopToast(isSubmitting?'連線中斷，請保留頁面等待確認，勿重複下單':'連線中斷，請保留此頁')})
+  window.addEventListener('popstate',e=>{
+    if(isSubmitting||shopStep===5)return
+    const target=e.state?.shop||1
+    if(target>=1&&target<=4)goToStep(target,true)
+  })
+})
+
+
+
+function availableForRow(map,key){return Number(map[key])>0}
+function shopRow(btn,n,available){const row=btn.closest(".price-row");row.classList.toggle("picked",n>0);row.classList.toggle("sold",!available);row.querySelector("button").disabled=!n}
