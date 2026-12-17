@@ -2877,6 +2877,7 @@ body[data-page="3"] :is(.main-wrapper,.app-container){max-width:990px!important}
 #cart-next{width:100%;flex:none;margin-top:14px;font-size:1rem!important;padding:12px!important}
 #floating-cart .save-note{color:#52693a;font-size:.9rem;padding:7px;text-align:center;background:#eaf0df;border-radius:12px}
 #floating-cart-content #cart-merge-option{padding-block:8px}
+#cart-merge-option .save-note + .cart-split-label{margin-top:12px}
 #cart-note{font-size:.94rem!important;font-weight:500}
 #floating-cart-items{min-height:60px}
 #floating-cart-totals{flex:none}
