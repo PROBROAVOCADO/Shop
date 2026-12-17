@@ -2004,40 +2004,17 @@ function renderSplitOption() {
 // ========================================
 // 🥑 品種頁
 // ========================================
-/* 品種頁 C 模式。獨立欄位優先，只從 B 欄有明確標記的文字擷取資料。 */
+/* B 欄僅供詳細介紹，F～J 各自控制卡片欄位。 */
 function varietyCardData(v) {
   const clean = x => String(x ?? '').trim();
-  const raw = clean(v.name).replace(/[【】🥑]/gu, '').trim();
-  const match = raw.match(/^(.+?[\u3400-\u9fff])\s*([A-Za-z][A-Za-z .'-]*)$/);
-  const name = match ? match[1] : raw;
-  const english = clean(v.english) || (match ? match[2] : '');
-  let season = clean(v.season), weight = clean(v.weight), fat = clean(v.fat);
-  const intro = clean(v.intro);
-  const weightRE = /(?:平均)?果重\s*[:：]?\s*約?\s*[\d,.]+(?:\s*(?:公克|g)?\s*[-－–—~～至]\s*[\d,.]+)?\s*(?:公克|g)/i;
-  const fatRE = /(?:粗脂肪|脂肪|油脂)(?:含量|量)?\s*[:：]?\s*約?\s*[\d.]+(?:\s*[%％]?\s*[-－–—~～至]\s*[\d.]+)?\s*[%％]/;
-  const seasonRE = /^(?:產期|採收期|採摘月份)\s*[:：]\s*([^，,。；;]+)/;
-  const notes = [];
-  for (const line of clean(v.feature).split(/\r?\n/)) {
-    let s = line.trim().replace(/^[‧•·]\s*/, '');
-    if (!s) continue;
-    const period = s.match(seasonRE);
-    if (period) {
-      season ||= period[1].trim();
-      s = s.slice(period[0].length);
-    }
-    if (/^(?:平均果重|果重|粗脂肪|脂肪|油脂)/.test(s)) {
-      s = s.replace(weightRE, m => {
-        weight ||= m.slice(m.search(/\d/)).replace(/[-－—~～至]/g,'–').replace(/\s*(?:公克|g)$/i,' g');
-        return '';
-      }).replace(fatRE, m => {
-        fat ||= m.slice(m.search(/\d/)).replace(/[-－—~～至]/g,'–').replace(/％/g,'%');
-        return '';
-      });
-    }
-    s = s.replace(/^[\s,，。；;、]+|[\s,，；;、]+$/g, '');
-    if (s) notes.push(s);
-  }
-  return {name, english, season, weight, fat, intro, body: notes.join('\n\n')};
+  // 舊名稱可能含英文後綴，避免與 F 欄重複。
+  const name = clean(v.name).replace(/[【】🥑]/gu, '').trim()
+    .replace(/([\u3400-\u9fff])\s*[A-Za-z][A-Za-z .'-]*$/, '$1');
+  return {
+    name, english: clean(v.english), season: clean(v.season),
+    weight: clean(v.weight), fat: clean(v.fat),
+    intro: clean(v.intro), body: clean(v.feature)
+  };
 }
 
 function renderVarieties() {
