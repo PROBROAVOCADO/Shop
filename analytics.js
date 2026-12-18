@@ -525,14 +525,7 @@
       };
       console.log('[PBTrack] 狀態', info);
       return info;
-    }, 'debug'),
-
-    /** 清掉去重紀錄（測試用，正式環境不要呼叫） */
-    resetDedup: safe(function () {
-      _sentOrders = {};
-      try { global.localStorage.removeItem(CONFIG.DEDUP_KEY); } catch (e) { /* 忽略 */ }
-      log('去重紀錄已清空');
-    }, 'resetDedup')
+    }, 'debug')
   };
 
   global.PBTrack = PBTrack;
