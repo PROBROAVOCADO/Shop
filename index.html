@@ -46,7 +46,7 @@
 
     <title>波波酪梨｜線上訂購</title>
     <!-- 2026-08-29：v16 優惠申請與審核狀態版面 -->
-    <link rel="stylesheet" href="style.css?v=20261217r2">
+    <link rel="stylesheet" href="style.css?v=20261218r2">
   </head>
 
   <body>
@@ -90,7 +90,10 @@
     不適用七日無條件退貨；請確認姓名、電話及收件資料正確，商品瑕疵或運送損壞仍依法協助處理。
   </p>
 
-  <p class="agree">點選下方任一按鈕，即表示同意上述政策</p><div class="button-group quickpair"><button id="order-enter-btn" class="btn-primary" onclick="handleOrderEnter()">🌱 瀏覽品種與價目表</button><button id="quick-order" class="btn-primary" disabled onclick="handleOrderEnter(true)">🛒 快速訂購 →</button></div>
+  <p class="agree">點選下方按鈕，即表示同意上述政策</p>
+  <div class="button-group browse-entry">
+    <button id="order-enter-btn" class="btn-primary" onclick="handleOrderEnter()">🌱 瀏覽品種與價目表</button>
+  </div>
 </div>
 
 <!-- ------ 第2頁 : 品種介紹頁面 ------ -->
@@ -98,12 +101,13 @@
   <h2 class="main-title" id="variety-title">我們的當季酪梨</h2>
   <div class="sub-title">Pro-Bro's Seasonal Picks!</div>
   <div class="title-divider"></div>
+  <p class="browse-note">請依序瀏覽當季品種，再到下方查看價目表。</p>
   <div id="varieties-container">
     <p class="loading-note">正在準備當季品種資訊...🥑</p>
   </div>
   <div class="button-group">
     <button class="btn-secondary" onclick="goToStep(1)">⬅️ 返回公告</button>
-    <button class="btn-primary" onclick="goToStep(3)">💰 價格表</button>
+    <button class="btn-primary" onclick="goToStep(3)">💰 前往價目表</button>
   </div>
 </div>
 
@@ -288,7 +292,7 @@
        aria-label="人機驗證"></div>
 
   <div class="button-group">
-    <button class="btn-secondary" id="order-back-btn" onclick="goToStep(shopFast?1:3)">🥑 返回價格表</button>
+    <button class="btn-secondary" id="order-back-btn" onclick="goToStep(3)">← 返回價目表</button>
     <button class="btn-primary" id="submit-btn" onclick="shopConfirm()">送出訂單 👉</button>
   </div>
 </div>
@@ -459,6 +463,6 @@
     <!-- 📊 GA4 追蹤模組。必須在 script.js「之前」 -->
     <script src="analytics.js?v=20261218r1"></script>
   <!-- 2026-09-08：v30 訂單原始快照封存與成功頁載入佐證 -->
-  <script src="script.js?v=20261217r2"></script>
+  <script src="script.js?v=20261218r2"></script>
   </body>
 </html>

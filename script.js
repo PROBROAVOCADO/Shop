@@ -1474,8 +1474,38 @@ function showLoadingError() {
 // ========================================
 // 🧭 分頁切換
 // ========================================
+// 每次回到公告重新計算。只記錄本頁顯示過的品種，不寫入裝置儲存空間。
+const viewedVarieties = new Set();
+function recordVisibleVarieties() {
+  if (shopStep !== 2 || document.hidden) return;
+  for (const section of document.querySelectorAll("#varieties-container article section")) {
+    if (viewedVarieties.has(section)) continue;
+    const rect = section.getBoundingClientRect();
+    const visible = Math.min(innerHeight, rect.bottom) - Math.max(0, rect.top);
+    if (rect.height && visible >= Math.min(rect.height, innerHeight) * 0.3) viewedVarieties.add(section);
+  }
+}
+window.addEventListener("scroll", recordVisibleVarieties, { passive: true });
+window.addEventListener("resize", recordVisibleVarieties);
+
 function goToStep(step, back=false) {
   if (isSubmitting && step !== 5) return;
+  // 新訂單依序瀏覽。既有訂單和金流回站直接進入第 5 步。
+  if (step === 1) viewedVarieties.clear();
+  if (step === 4 && shopStep !== 3) return;
+  if (step === 3 && shopStep !== 4) {
+    if (shopStep !== 2 || !configLoaded) return;
+    recordVisibleVarieties();
+    const missed = [...document.querySelectorAll("#varieties-container article section")]
+      .find(section => !viewedVarieties.has(section));
+    if (missed) {
+      shopToast("還有未瀏覽的品種，已帶您回到該品種。");
+      missed.setAttribute("tabindex", "-1");
+      missed.focus({ preventScroll: true });
+      missed.scrollIntoView({ block: "center", behavior: "instant" });
+      return;
+    }
+  }
   if(step===4 && (orderSwitch==='關'||window.APP_CONFIG?.priceConfigBroken||!isReleasedNow())){customAlert('目前尚未開放訂購，請稍後再試。');return}
   shopPage(step,back);
   document.body.classList.toggle('variety-view',step===2);
@@ -1515,6 +1545,7 @@ function goToStep(step, back=false) {
   }
 
   window.scrollTo(0, 0);
+  if (step === 2) requestAnimationFrame(recordVisibleVarieties);
 }
 
 function renderTurnstile_() {
@@ -2392,7 +2423,7 @@ function applyLatestStockMap(rawStock) {
 // ========================================
 // 📬 送出訂單
 // ========================================
-function handleOrderEnter(quick=false) {
+function handleOrderEnter() {
   if (window.APP_CONFIG && window.APP_CONFIG.priceConfigBroken) {
     customAlert('⚠️ 系統設定正在維護中，暫時無法訂購，造成不便敬請見諒。');
     return;
@@ -2401,8 +2432,7 @@ function handleOrderEnter(quick=false) {
     customAlert('目前為停止採收期，暫停接單中 🌱\n\n我們會於開放時第一時間公告，感謝您的體諒！');
     return;
   }
-  shopFast=quick===true;
-  goToStep(shopFast?4:2);
+  goToStep(2);
 }
 
 // 電話容錯：客人常常會填 0912-345-678 或帶空格
@@ -4247,13 +4277,10 @@ async function 複製訂單連結(orderKey, paymentActionToken, btn) {
 
 // 正式訂購介面。庫存、運費、憑證及金流仍使用既有資料流程。
 const shopNode=id=>document.getElementById(id)
-let shopFast=false,shopStep=1,shopPriceMode='',shopIsland=false,shopToastTimer
+let shopStep=1,shopPriceMode='',shopIsland=false,shopToastTimer
 function shopGate(){
   const closed=orderSwitch==='關'||!!window.APP_CONFIG?.priceConfigBroken
-  const quick=shopNode('quick-order')
-  quick.disabled=closed||!isReleasedNow()
-  quick.textContent=closed?'暫停訂購':quick.disabled?'⏳ 尚未開賣':'🛒 快速訂購 →'
-  shopNode('price-order').disabled=quick.disabled
+  shopNode("price-order").disabled=closed||!isReleasedNow()
 }
 function shopToast(message){
   const node=shopNode('shop-toast')
@@ -4268,7 +4295,6 @@ function shopPage(step,back){
   document.body.dataset.page=String(step)
   if(shopNode('floating-cart').classList.contains('show'))shopNode('floating-cart-handle').click()
   if(step===4){
-    shopNode('order-back-btn').textContent=shopFast?'← 返回首頁':'← 返回價目表'
     if(Object.keys(cart).length)shopToast('購物車與填寫進度已保留')
   }
   if(!back&&step!==last){

@@ -2813,15 +2813,14 @@ select:focus, input:focus, textarea:focus {
 @media(prefers-reduced-motion:no-preference){@keyframes varietyArrive{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 #varieties-container article.in {animation:varietyArrive .52s ease-out}}
 
-#step1-announcement .quickpair{display:grid!important;grid-template-columns:1fr 1fr;gap:16px;max-width:670px;margin:14px auto 0!important;width:100%}
-.quickpair button.btn-primary{display:flex;align-items:center;justify-content:center;gap:10px;max-width:none;margin:0;width:100%;height:54px;padding:0 12px;font-size:16px}
-.quickpair #quick-order{border:1.5px solid #708b52!important;color:#506c39!important;background:#faf8ee!important;box-shadow:none!important}
-#quick-order span{font-size:20px}
+#step1-announcement .browse-entry{max-width:360px;margin:14px auto 0;width:100%}
+.browse-entry button.btn-primary{width:100%;max-width:none;margin:0;min-height:52px}
+#step2-varieties .browse-note{text-align:center;color:#607649;font-size:15px;line-height:1.7;margin:16px auto}
 #step1-announcement p{text-wrap:pretty}.agree{text-align:center;color:#795e3f;font-size:13px;letter-spacing:.5px;margin-top:22px}
-@media(max-width:640px){#step1-announcement .quickpair{grid-template-columns:1fr;gap:12px}.quickpair button.btn-primary{font-size:15px;height:52px}.agree{font-size:12px}}
+@media(max-width:640px){.agree{font-size:12px}}
 /* 訂購流程 — 2026.12 */
 [hidden]{display:none!important}
-#quick-order:disabled,#price-order:disabled,#cart-next:disabled{opacity:.55;cursor:not-allowed}
+#price-order:disabled,#cart-next:disabled{opacity:.55;cursor:not-allowed}
 .filters{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px auto}
 .filters button,.ship-read button{font:inherit;font-size:.91rem;background:var(--creamy);color:var(--avo-dark);border:1px solid var(--rule);border-radius:24px;padding:10px 17px;cursor:pointer}
 .filters button[aria-pressed=true]{background:var(--herb-green);color:white}
