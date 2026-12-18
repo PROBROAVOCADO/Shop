@@ -575,11 +575,11 @@ body::before {
 .button-group .btn-secondary, .button-group .btn-primary { flex: 1; }
 .button-group .btn-wide { flex: 2; }
 
-/* Compact checkout controls on both desktop and phones; keep a 44px tap target. */
-#step4-order-form .button-group > button {
+/* Shared navigation buttons */
+:is(#step2-varieties,#step3-price-list,#step4-order-form) > .button-group > button {
   min-width: 0;
-  min-height: 44px;
-  padding: 10px 8px !important;
+  min-height: 48px;
+  padding: 10px 6px !important;
   font-size: 0.875rem !important;
   line-height: 1.35;
   letter-spacing: 0.5px;
@@ -2388,6 +2388,8 @@ select:focus, input:focus, textarea:focus {
 #pay-action-content .pay-choice-item .pay-method-btn {
   position: relative;
   overflow: hidden;
+  min-height:48px;
+  text-wrap:balance;
   padding: 13px 42px 13px 20px !important;
   font-size: 0.92rem !important;
   background: linear-gradient(135deg, #78975f 0%, #6f8a54 58%, #637e49 100%) !important;
@@ -2691,6 +2693,7 @@ select:focus, input:focus, textarea:focus {
   letter-spacing: 0.5px;
 }
 .pending-banner-text strong {
+  white-space: nowrap;
   color: var(--avo-accent);
   font-variant-numeric: tabular-nums;
 }
@@ -2703,6 +2706,7 @@ select:focus, input:focus, textarea:focus {
 }
 
 .pending-banner-btn {
+  min-height:44px;
   flex: 0 0 auto;
   padding: 9px 18px;
   border: none;
@@ -2723,8 +2727,9 @@ select:focus, input:focus, textarea:focus {
 
 .pending-banner-close {
   flex: 0 0 auto;
-  width: 24px;
-  height: 24px;
+  width: 44px;
+  height: 44px;
+  margin-inline: -6px;
   border: none;
   background: transparent;
   color: var(--avo-accent);
@@ -2751,7 +2756,7 @@ select:focus, input:focus, textarea:focus {
 #step2-varieties { padding:0; text-align:center }
 #step2-varieties .main-title { margin:0 auto 8px }
 #step2-varieties .title-divider { margin:16px auto 0 }
-#step2-varieties .button-group { max-width:620px; margin:30px auto }
+:is(#step2-varieties,#step3-price-list) > .button-group { max-width:620px; margin:30px auto }
 #varieties-container { text-align:left; overflow-wrap:anywhere }
 #varieties-container section p { white-space:pre-line }
 #varieties-container .stats { flex-wrap:wrap }
@@ -2766,7 +2771,7 @@ select:focus, input:focus, textarea:focus {
 }
 @media(max-width:767px) {
  #step2-varieties {padding-top:30px}
- #step2-varieties .button-group {padding-inline:16px}
+ #step2-varieties > .button-group {padding-inline:20px}
 }
 
 #varieties-container article {display:grid;grid-template-columns:532px 1fr;gap:54px;align-items:center;padding:42px 0}
@@ -2784,7 +2789,7 @@ select:focus, input:focus, textarea:focus {
 #varieties-container .stats span+span {border-left:1px solid var(--rule);padding-left:18px}
 #varieties-container section p {font-size:16px;line-height:1.9;letter-spacing:1px;margin:14px 0 10px;text-align:justify;text-wrap:pretty}
 #varieties-container details {font-size:15px;white-space:pre-line}
-#varieties-container summary {cursor:pointer;font-weight:bold;display:inline-flex;color:#54703e;gap:10px;align-items:center}
+#varieties-container summary {min-height:44px;cursor:pointer;font-weight:bold;display:inline-flex;color:#54703e;gap:10px;align-items:center}
 #varieties-container summary:after {content:'＋';font:18px sans-serif}
 #varieties-container details[open] summary:after {content:'−'}
 
@@ -2821,7 +2826,7 @@ select:focus, input:focus, textarea:focus {
 [hidden]{display:none!important}
 #price-order:disabled,#cart-next:disabled{opacity:.55;cursor:not-allowed}
 .filters{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px auto}
-.filters button,.ship-read button{font:inherit;font-size:.91rem;background:var(--creamy);color:var(--avo-dark);border:1px solid var(--rule);border-radius:24px;padding:10px 17px;cursor:pointer}
+.filters button,.ship-read button{min-height:44px;font:inherit;font-size:.91rem;background:var(--creamy);color:var(--avo-dark);border:1px solid var(--rule);border-radius:24px;padding:10px 17px;cursor:pointer}
 .filters button[aria-pressed=true]{background:var(--herb-green);color:white}
 #price-menu-container{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:20px 0}
 #price-menu-container article{margin:0;padding:22px 16px}
@@ -2849,7 +2854,7 @@ body[data-page="3"] :is(.main-wrapper,.app-container){max-width:990px!important}
 #receipt-details summary{font:600 1.1rem var(--heading-font);letter-spacing:1px;cursor:pointer;padding:8px 0;color:var(--avo-dark)}
 #receipt-details summary::after{content:'展開 ＋';font:400 .82rem var(--body-font,sans-serif);float:right;color:var(--clay-deep)}
 #receipt-details[open] summary::after{content:'收合 −'}
-#receipt-details summary{list-style:none}
+#receipt-details summary{list-style:none;min-height:44px}
 #pay-action-content .pay-field{overflow-wrap:anywhere}
 #step4-order-form label.form-label{display:block}
 #receiver{scroll-margin-top:24px;text-align:left}
@@ -2912,7 +2917,7 @@ body[data-page="4"] :is(.app-container,.main-wrapper){max-width:100%!important;p
 #receiver .form-label{margin-top:15px}
 body:has(#receiver input:focus,#receiver textarea:focus) #floating-cart:not(.show){opacity:.25}
 }
-#shop-toast{position:fixed;bottom:87px;left:50%;translate:-50% 0;background:#fffaf0;box-shadow:0 6px 28px #45372233;border:1px solid var(--rule);border-radius:18px;color:var(--avo-dark);padding:15px 21px;z-index:10001;max-width:92%;width:max-content;pointer-events:none}
+#shop-toast{position:fixed;bottom:87px;left:50%;transform:translateX(-50%);background:#fffaf0;box-shadow:0 6px 28px #45372233;border:1px solid var(--rule);border-radius:18px;color:var(--avo-dark);padding:15px 21px;z-index:10001;max-width:92%;width:max-content;pointer-events:none}
 #check-order{color:var(--avo-dark);background:#fcf9f1;border:1px solid var(--rule);border-radius:24px;padding:26px;text-align:center;width:min(92vw,425px);margin:auto}
 #check-order h2{font:600 1.38rem var(--heading-font);letter-spacing:2px;margin:14px auto}
 #confirm-detail{white-space:pre-line;line-height:1.9;overflow-wrap:anywhere}
@@ -2948,3 +2953,27 @@ body[data-page="5"] #step5-payment-info{row-gap:8px}
 @media(min-width:768px){#floating-cart #floating-cart-handle{cursor:default}}
 #step5-payment-info .order-confirm-note{text-wrap:pretty}
 @media(max-width:370px){#product-list-container .price-row{grid-template-columns:minmax(0,1fr) 44px 106px}#step4-order-form>.info-block{padding:16px 10px!important}#step4-order-form .ship-read{gap:6px}#step4-order-form .ship-read button{font-size:.82rem;padding:6px 8px}}
+
+/* 付款頁聯絡與導覽，保留原本的主次寬度 */
+#step5-payment-info .info-block > .button-group {
+  max-width:620px;
+  margin-inline:auto;
+}
+#step5-payment-info .info-block > .button-group > .btn-secondary {
+  min-height:48px;
+  font-size:.875rem !important;
+  line-height:1.35;
+  padding:10px 6px !important;
+  letter-spacing:.5px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+@media (max-width:370px) {
+  #step5-payment-info .info-block > .button-group {flex-direction:column !important}
+}
+@media (max-width:520px) {
+  .pending-banner {flex-wrap:wrap;width:calc(100% - 40px)}
+  .pending-banner-text {flex-basis:calc(100% - 44px)}
+  .pending-banner-btn {order:1;width:100%;justify-content:center}
+}
