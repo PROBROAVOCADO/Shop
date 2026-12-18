@@ -1474,38 +1474,11 @@ function showLoadingError() {
 // ========================================
 // 🧭 分頁切換
 // ========================================
-// 每次回到公告重新計算。只記錄本頁顯示過的品種，不寫入裝置儲存空間。
-const viewedVarieties = new Set();
-function recordVisibleVarieties() {
-  if (shopStep !== 2 || document.hidden) return;
-  for (const section of document.querySelectorAll("#varieties-container article section")) {
-    if (viewedVarieties.has(section)) continue;
-    const rect = section.getBoundingClientRect();
-    const visible = Math.min(innerHeight, rect.bottom) - Math.max(0, rect.top);
-    if (rect.height && visible >= Math.min(rect.height, innerHeight) * 0.3) viewedVarieties.add(section);
-  }
-}
-window.addEventListener("scroll", recordVisibleVarieties, { passive: true });
-window.addEventListener("resize", recordVisibleVarieties);
-
 function goToStep(step, back=false) {
   if (isSubmitting && step !== 5) return;
   // 新訂單依序瀏覽。既有訂單和金流回站直接進入第 5 步。
-  if (step === 1) viewedVarieties.clear();
   if (step === 4 && shopStep !== 3) return;
-  if (step === 3 && shopStep !== 4) {
-    if (shopStep !== 2 || !configLoaded) return;
-    recordVisibleVarieties();
-    const missed = [...document.querySelectorAll("#varieties-container article section")]
-      .find(section => !viewedVarieties.has(section));
-    if (missed) {
-      shopToast("還有未瀏覽的品種，已帶您回到該品種。");
-      missed.setAttribute("tabindex", "-1");
-      missed.focus({ preventScroll: true });
-      missed.scrollIntoView({ block: "center", behavior: "instant" });
-      return;
-    }
-  }
+  if (step === 3 && shopStep !== 2 && shopStep !== 4) return;
   if(step===4 && (orderSwitch==='關'||window.APP_CONFIG?.priceConfigBroken||!isReleasedNow())){customAlert('目前尚未開放訂購，請稍後再試。');return}
   shopPage(step,back);
   document.body.classList.toggle('variety-view',step===2);
@@ -1545,7 +1518,6 @@ function goToStep(step, back=false) {
   }
 
   window.scrollTo(0, 0);
-  if (step === 2) requestAnimationFrame(recordVisibleVarieties);
 }
 
 function renderTurnstile_() {

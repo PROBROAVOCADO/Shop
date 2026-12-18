@@ -2815,7 +2815,6 @@ select:focus, input:focus, textarea:focus {
 
 #step1-announcement .browse-entry{max-width:360px;margin:14px auto 0;width:100%}
 .browse-entry button.btn-primary{width:100%;max-width:none;margin:0;min-height:52px}
-#step2-varieties .browse-note{text-align:center;color:#607649;font-size:15px;line-height:1.7;margin:16px auto}
 #step1-announcement p{text-wrap:pretty}.agree{text-align:center;color:#795e3f;font-size:13px;letter-spacing:.5px;margin-top:22px}
 @media(max-width:640px){.agree{font-size:12px}}
 /* 訂購流程 — 2026.12 */
