@@ -745,7 +745,7 @@ async function fetchAddressMap(maxAttempts = 3, baseDelayMs = 1000) {
 // ========================================
 // 🚀 頁面啟動
 // ========================================
-window.onload = async function () {
+async function startShop() {
   const loadStartedAt = Date.now();
   showLoadingScreen(true);
 
@@ -761,11 +761,9 @@ window.onload = async function () {
   initFirebaseControl();
 
   try {
-    const [json, addressMap] = await Promise.all([
-      fetchConfigWithRetry(3, 1500),
-      fetchAddressMap()
-    ]);
-
+    // 地址表可獨立重試，不阻擋公告、庫存或保存連結。
+    const addresses = fetchAddressMap();
+    const json = await fetchConfigWithRetry(3, 1500);
     const cfg = json.data;
 
     // 🔑 載入設定的期間，Firebase 可能已經推來更新的即時資料。
@@ -783,7 +781,7 @@ window.onload = async function () {
       turnstileSiteKey: String(cfgGet(cfg['首頁'], 'Turnstile網站金鑰') || '').trim(),
       stockData:    cfg['庫存'] || {},
       orderConfig:  cfg['訂購'] || {},
-      addressMap:   addressMap || {},
+      addressMap:   {},
       varieties:    cfg['品種'] || []
     };
 
@@ -815,10 +813,14 @@ window.onload = async function () {
 
     renderOrderCardImages(window.APP_CONFIG.orderConfig);
 
-    renderProductList();
+    // 價目表與商品列進入對應頁面時才建立。
     renderVarieties();
-    renderPriceMenu();
-    initAddressSelector();
+    const county = document.getElementById('county');
+    if (county) county.innerHTML = '<option value="">載入縣市中…</option>';
+    addresses.then(map => {
+      window.APP_CONFIG.addressMap = map;
+      initAddressSelector();
+    });
     initShippingAddressToggle();
     updateReleaseBanner();
     applySwitchesToDom();
@@ -846,10 +848,6 @@ window.onload = async function () {
       } else 檢查未付款訂單();
     }
     
-    // 🖼️ 趁剩下的載入時間把後面幾頁的圖片先抓回來（不阻塞）。
-    // 客人翻到品種頁、訂購頁、成功頁時就不會再等圖。
-    preloadLaterImages(cfg);
-
     // ⏳ 補滿最短載入時間。實際載入若已超過就不會多等。
     const 已花時間 = Date.now() - loadStartedAt;
     if (已花時間 < MIN_LOADING_MS) {
@@ -864,35 +862,6 @@ window.onload = async function () {
     showLoadingScreen(false);
   }
 };
-
-// 🖼️ 預先抓取後續頁面會用到的圖片。
-// 用 new Image() 而不是 fetch：瀏覽器會直接放進圖片快取，
-// 之後 <img src> 指過去是零延遲，而且不會佔用 fetch 的連線配額。
-function preloadLaterImages(cfg) {
-  const urls = [];
-
-  (cfg['品種'] || []).forEach(v => {
-    const u = resolveImageUrl(v.img, 900);
-    if (u) urls.push(u);
-  });
-
-  const 訂購 = cfg['訂購'] || {};
-  [cfgGet(訂購, '訂購頁插圖ID_1'), cfgGet(訂購, '訂購頁插圖ID_2')].forEach(id => {
-    const u = resolveImageUrl(id, 600);
-    if (u) urls.push(u);
-  });
-
-  const qrId = cfgGet(cfg['匯款'], 'LINE_PAY圖片ID');
-  const qrUrl = resolveImageUrl(qrId, 500);
-  if (qrUrl) urls.push(qrUrl);
-
-  // 最多預抓 8 張，避免在行動網路上浪費客人的流量
-  urls.slice(0, 8).forEach(u => {
-    const img = new Image();
-    img.decoding = 'async';
-    img.src = u;
-  });
-}
 
 // 👀 分頁重新回到前景時強制對一次資料。
 //
@@ -1271,7 +1240,8 @@ function applyConfigToPage(cfg) {
     const bannerContainer = document.getElementById('banner-container');
     const bannerImg = document.getElementById('banner-img');
     if (bannerContainer && bannerImg) {
-      bannerImg.src = resolveImageUrl(bannerId, 1000);
+      const bannerUrl = resolveImageUrl(bannerId, 1000);
+      if (bannerImg.getAttribute('src') !== bannerUrl) bannerImg.src = bannerUrl;
       bannerContainer.style.display = 'block';
     }
   }
@@ -1615,6 +1585,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // 🛒 商品清單
 // ========================================
 function renderProductList() {
+  if (shopStep !== 4) return;
   const container = document.getElementById('product-list-container');
   if (!container) return;
 
@@ -1687,6 +1658,7 @@ function renderProductList() {
 }
 
 function renderPriceMenu() {
+  if (shopStep !== 3) return;
   const container = document.getElementById('price-menu-container');
   if (!container) return;
 
@@ -1734,9 +1706,10 @@ function refreshPriceStock(cfg, released) {
         label.parentElement.classList.toggle('out', !active || (released && !left));
         label.parentElement.classList.toggle('live', available && left <= 3);
         label.parentElement.classList.toggle('plenty', available && left > 3);
-        label.textContent = !active ? '非產季' : !released ? '未開賣' :
+        const text = !active ? '非產季' : !released ? '未開賣' :
           !left ? (total > 0 ? '已加入購物車' : '售罄') :
           (left <= 3 ? '僅剩 ' : '剩 ') + left + ' 份';
+        if (label.textContent !== text) label.textContent = text;
       }
     }
     card.querySelector('.batch-sold').hidden = !released || !inSeason || hasStock;
@@ -1796,6 +1769,12 @@ function refreshCartUI() {
 
 // ⚡ 只更新數字與按鈕狀態，不重建整塊 innerHTML。
 function updateStockDisplay() {
+  // 切頁會從最新資料重建，隱藏的表格不必跟著每次推播重繪。
+  if (shopStep === 3) {
+    refreshPriceStock(window.APP_CONFIG?.orderConfig || {}, isReleasedNow());
+    return;
+  }
+  if (shopStep !== 4) return;
   const stockMap = (window.APP_CONFIG && window.APP_CONFIG.stockMap) || {};
   const released = isReleasedNow();
 
@@ -1806,17 +1785,19 @@ function updateStockDisplay() {
       const remaining = Math.max(0, (stockMap[key] || 0) - usedQty);
 
       const qtyEl = document.getElementById('qty-' + key);
-      if (qtyEl) qtyEl.innerText = usedQty;
+      if (qtyEl && qtyEl.textContent !== String(usedQty)) qtyEl.textContent = usedQty;
 
       const stockEl = document.getElementById('stock-' + key);
-      if(stockEl && released && qtyEl) stockEl.innerText = availableForRow(stockMap,key)?'剩 '+remaining:'售罄';
+      if (stockEl && released && qtyEl) {
+        const text = availableForRow(stockMap,key) ? '剩 ' + remaining : '售罄';
+        if (stockEl.textContent !== text) stockEl.textContent = text;
+      }
 
       const plusBtn = document.getElementById('plus-' + key);
       if (plusBtn) {plusBtn.disabled=remaining<=0; shopRow(plusBtn,usedQty,availableForRow(stockMap,key));}
 
     });
   });
-  refreshPriceStock(window.APP_CONFIG?.orderConfig || {}, released);
 }
 
 // 庫存被別人買走時，自動把購物車修正到還買得到的數量
@@ -2073,8 +2054,28 @@ function renderVarieties() {
       const img = add(fig,'img','','avocado-img');
       img.alt = item.name;
       img.referrerPolicy = 'no-referrer';
-      img.loading = 'lazy';
-      img.onerror = () => { fig.remove(); card.classList.add('no-photo'); };
+      img.decoding = 'async';
+      // 只提前準備第一張，節省流量模式、慢速網路或付款回站全部延後。
+      const net = navigator.connection;
+      const warm = i === 0 && !net?.saveData && !/2g/.test(net?.effectiveType || '') &&
+        !location.search && !location.hash;
+      img.loading = warm ? 'eager' : 'lazy';
+      if (warm) img.fetchPriority = 'low';
+      const compact = /^https:\/\/lh3\.googleusercontent\.com\/d\/[\w-]+=w900$/.test(src)
+        ? src.replace(/=w900$/, '=w640') : resolveImageUrl(v.img, 640);
+      if (compact !== src && !/[\s,]/.test(src)) {
+        img.sizes = '(max-width: 600px) calc(100vw - 100px), 520px';
+        img.srcset = compact + ' 640w, ' + src + ' 900w';
+      }
+      img.onerror = () => {
+        if (img.srcset && img.currentSrc === compact) {
+          img.removeAttribute('srcset');
+          img.src = src;
+          return;
+        }
+        fig.remove();
+        card.classList.add('no-photo');
+      };
       img.src = src;
       add(fig,'b',index);
       fig.onclick = () => showLightbox(src);
@@ -3933,9 +3934,14 @@ function 設定手機付款提醒_(eligible) {
       更新手機付款提醒_();
     }, { threshold: [0, 0.08, 0.25] });
     mobilePaymentPromptObserver.observe(card);
+    let resizeFrame = 0;
     window.addEventListener('resize', function () {
-      mobilePaymentCardVisible = 付款卡片目前可見_();
-      更新手機付款提醒_();
+      if (resizeFrame || shopStep !== 5) return;
+      resizeFrame = requestAnimationFrame(() => {
+        resizeFrame = 0;
+        mobilePaymentCardVisible = 付款卡片目前可見_();
+        更新手機付款提醒_();
+      });
     }, { passive: true });
   }
   更新手機付款提醒_();
@@ -4407,3 +4413,6 @@ document.addEventListener('DOMContentLoaded',()=>{
 
 function availableForRow(map,key){return Number(map[key])>0}
 function shopRow(btn,n,available){const row=btn.closest(".price-row");row.classList.toggle("picked",n>0);row.classList.toggle("sold",!available);row.querySelector("button").disabled=!n}
+
+// 先完成畫面事件綁定，無須等待非必要的非同步資源觸發 load。
+document.addEventListener('DOMContentLoaded', startShop, { once: true });

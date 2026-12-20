@@ -56,7 +56,7 @@
       <!-- 頂部橫幅（由 JS 動態填入）
            ⚡ v7：圓角與陰影原本寫死在 inline，改由 style.css 的 .banner-container 控制 -->
       <div class="banner-container" id="banner-container" style="display:none;">
-        <img id="banner-img" src=""
+        <img id="banner-img" fetchpriority="high" src=""
              referrerpolicy="no-referrer"
              onerror="this.parentElement.style.display='none';">
       </div>
@@ -234,10 +234,10 @@
   <div id="order-middle-card" class="info-block" style="display: none;">
     <div class="order-img-stack">
       <div id="container-img1" class="variety-img-container">
-        <img id="order-card-img1" src="" class="variety-img" loading="lazy" onclick="showLightbox(this.src)">
+        <img id="order-card-img1" src="" class="variety-img" loading="lazy" decoding="async" onclick="showLightbox(this.src)">
       </div>
       <div id="container-img2" class="variety-img-container">
-        <img id="order-card-img2" src="" class="variety-img" loading="lazy" onclick="showLightbox(this.src)">
+        <img id="order-card-img2" src="" class="variety-img" loading="lazy" decoding="async" onclick="showLightbox(this.src)">
       </div>
     </div>
     <div id="order-card-text" class="variety-grading-note" style="display: none;"></div>
@@ -462,6 +462,6 @@
     <!-- 📊 GA4 追蹤模組。必須在 script.js「之前」 -->
     <script src="analytics.js?v=20261218r1"></script>
   <!-- 2026-09-08：v30 訂單原始快照封存與成功頁載入佐證 -->
-  <script src="script.js?v=20261220r1"></script>
+  <script src="script.js?v=20261220r2"></script>
   </body>
 </html>
