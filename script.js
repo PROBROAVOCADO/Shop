@@ -173,6 +173,7 @@ var firebaseLive = false;        // Firebase 是否連線中（決定即時層�
 // 注意這是「資料被讀出來的時間」，不是「推播送達的時間」——
 // 網路亂序時，先到的不一定比較新。
 var lastControlDataAt = 0;
+var lastControlConfigAt = 0;
 
 // 🩺 控制節點最後一次被後端更新的時間。
 // 這是比快照更準的健康指標：保底維護每 15 分鐘會無條件推一次控制節點，
@@ -2299,7 +2300,9 @@ function applyControl(control) {
   // dataAt 是「這份資料何時從試算表讀出來」，不是「何時送到」。
   // 網路亂序時先到的不一定比較新，只認 dataAt。
   const dataAt = Number(control.dataAt || 0);
-  if (dataAt && dataAt <= lastControlDataAt) {
+  const configAt = Number(control.configAt || 0);
+  if (dataAt && (dataAt < lastControlDataAt ||
+      (dataAt === lastControlDataAt && configAt <= lastControlConfigAt))) {
     console.debug('收到較舊的控制資料，已忽略', dataAt, '<=', lastControlDataAt);
     return;
   }
@@ -2313,6 +2316,7 @@ function applyControl(control) {
   }
 
   if (dataAt) lastControlDataAt = dataAt;
+  if (configAt) lastControlConfigAt = configAt;
 
   // 🩺 記下後端最後一次推播的時間，用來判斷系統是否還活著
   const updatedAt = Number(control.updatedAt || 0);
@@ -2919,7 +2923,7 @@ function 安全送單提示_(error) {
   const turnstile = turnstileErrorText_(raw);
   if (turnstile) return turnstile;
   // Only recognized customer-facing validation messages may pass through.
-  if (/^(目前暫停接單|商品尚未開賣|購物車是空的|購物車品項重複|缺少收件人|配送方式不合法|此配送方式的運費設定正在維護|付款識別資料不完整|結帳服務正在維護|系統目前非常忙碌|「.*」目前暫停服務)/.test(raw)) return raw;
+  if (/^(商品庫存不足或已變動|目前暫停接單|商品尚未開賣|購物車是空的|購物車品項重複|缺少收件人|配送方式不合法|此配送方式的運費設定正在維護|付款識別資料不完整|結帳服務正在維護|系統目前非常忙碌|「.*」目前暫停服務)/.test(raw)) return raw;
   return '目前無法完成這次送出，請確認資料與庫存；若仍有問題，請透過 LINE 聯繫我們';
 }
 function 排程確認送單_() {
@@ -2960,7 +2964,17 @@ async function 恢復未確認送單_(pending, retry) {
         套用收據並前往成功頁(result.totals || {}, function () { isSubmitting = false; });
         return true;
       }
-      // A rejection of this retry cannot prove the previous request failed.
+      // 只接受伺服器在下單鎖內查無原單並封存舊識別碼後的明確拒單。
+      if (res.ok && result.success === false && result.stockRejected === true &&
+          result.mayHaveSucceeded === false && 讀取送單暫存_()?.order.orderKey === pending.order.orderKey) {
+        清除送單暫存_(pending.order.orderKey);
+        clearTimeout(orderAttemptTimer);
+        currentOrderKey = currentPaymentActionToken = currentOrderSummary = null;
+        shopNode('order-data-confirm').checked = false;
+        customAlert('原訂單未成立，商品庫存已變動。請重新確認品項與數量後再送出。');
+        refreshRealtime();
+        return false;
+      }
       customAlert('原訂單仍在確認中，請勿另建訂單\n若持續沒有結果，請透過 LINE 聯繫我們');
     }
   } catch { /* Continue read-only recovery after an uncertain response. */ }
