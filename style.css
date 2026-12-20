@@ -2828,14 +2828,44 @@ select:focus, input:focus, textarea:focus {
 .filters{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px auto}
 .filters button,.ship-read button{min-height:44px;font:inherit;font-size:.91rem;background:var(--creamy);color:var(--avo-dark);border:1px solid var(--rule);border-radius:24px;padding:10px 17px;cursor:pointer}
 .filters button[aria-pressed=true]{background:var(--herb-green);color:white}
-#price-menu-container{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:20px 0}
-#price-menu-container article{margin:0;padding:22px 16px}
-#price-menu-container table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.98rem;text-align:center}
-#price-menu-container th,#price-menu-container td{padding:13px 0;border-bottom:1px dashed var(--rule)}
+#price-menu-container{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+#price-menu-container table{width:100%;table-layout:fixed;font-size:.98rem;text-align:center}
+#price-menu-container th,#price-menu-container td{border-bottom:1px dashed var(--rule)}
 #price-menu-container th:first-child{width:24%;font-weight:500}
-#price-menu-container small{display:block;font-size:.82rem;color:var(--clay-deep);margin-top:4px;line-height:1.6}
-#price-menu-container b{font-size:1.1rem}
-#price-menu-container .price-title{text-align:center}
+#price-menu-container small{display:block;font-size:.82rem;color:var(--clay-deep)}
+#price-menu-container{margin:18px 0 6px;align-items:start}
+#price-menu-container article{margin:0;padding:0 14px 15px!important;overflow:hidden}
+#price-menu-container h3{margin:0;display:flex;align-items:center;justify-content:center;gap:10px;height:76px;font-size:1.33rem}
+#price-menu-container .batch-sold{font:500 13px "Noto Sans TC",sans-serif;white-space:nowrap;letter-spacing:1px;background:#eee8de;color:#736351;border:1px solid #dcd1bf;border-radius:20px;padding:4px 10px}
+#price-menu-container table{border-collapse:separate;border-spacing:0;line-height:1.5;font-variant-numeric:tabular-nums}
+#price-menu-container :is(td,th){padding:11px 0}
+#price-menu-container thead th{background:#f1ebdf;border:0;font-size:16px}
+#price-menu-container thead th:first-child{border-radius:12px 0 0 0}
+#price-menu-container thead th:nth-child(2){background:#dee8ce;color:#354f24;font-size:19px}
+#price-menu-container thead th:last-child{background:#f1e2cf;color:#79512f;font-size:18px;border-radius:0 12px 0 0}
+#price-menu-container thead small{margin:1px auto 0;font-weight:500;color:inherit;font-size:14px}
+#price-menu-container tbody td:nth-child(2){background:#ebf0df;color:#345120}
+#price-menu-container tbody td:last-child{background:#f8efe3;color:#794b29}
+#price-menu-container tbody tr:last-child td:last-child{border-radius:0 0 12px 0}
+#price-menu-container td b{font-size:21px}
+#price-menu-container td small{margin:3px auto 0;line-height:22px}
+#price-menu-container .out b{color:#726e62;font-size:18px;font-weight:500;line-height:31.5px}
+#price-menu-container .out small{color:#786e60;letter-spacing:1px}
+#price-menu-container .live small{color:#974810;background:#ffe2bc;width:max-content;border-radius:16px;padding:0 10px;font-weight:700}
+@media(max-width:600px){
+body[data-page="3"] .app-container{padding:18px 10px 4px!important;}
+#step3-price-list{padding:0!important}
+#price-menu-container article{padding:0 9px 10px!important}
+#price-menu-container h3{font-size:18px;gap:6px;height:62px}
+#price-menu-container :is(th,td){padding:8px 0}
+#price-menu-container tbody th{font-size:14px}
+#step3-price-list .filters{gap:5px}
+#step3-price-list .filters button{font-size:14px;padding:8px 11px}
+#price-menu-container{gap:14px;margin:14px 0}
+}
+#price-menu-container .plenty small{color:#456233;font-weight:500}
+@media(max-width:370px){#price-menu-container h3{font-size:16px;letter-spacing:1px}#step3-price-list .filters button{padding-inline:8px}#price-menu-container .batch-sold{padding:3px 6px;font-size:12px}}
+
 @media(min-width:901px){
 body:is([data-page="3"],[data-page="4"],[data-page="5"]) :is(.main-wrapper,.app-container){max-width:1100px!important;width:100%}
 body[data-page="3"] :is(.main-wrapper,.app-container){max-width:990px!important}

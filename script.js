@@ -1693,7 +1693,8 @@ function renderPriceMenu() {
   const cfg = (window.APP_CONFIG && window.APP_CONFIG.orderConfig) || {};
   const released = isReleasedNow();
 
-  container.innerHTML=shopPriceBoard(cfg,released);
+  container.innerHTML=shopPriceBoard(cfg);
+  refreshPriceStock(cfg, released);
 
   // 價目表上的運費數字。id 對應到 運費欄位定義 的內部名稱，
   // 欄位名稱不在這裡重複寫，統一由上方的定義區提供。
@@ -1715,18 +1716,32 @@ function renderPriceMenu() {
   });
 }
 
-function priceMenuStockText(key, released) {
-  const cfg = (window.APP_CONFIG && window.APP_CONFIG.orderConfig) || {};
-  const cat = 商品分類.find(c => c.weights.some(w => stockKeyOf(c.name, w) === key));
-  if (cat && cfgNum(cfg, cat.priceKey) <= 0) return '🌱 非產季';
-
-  if (!released) return '⏳ 未開賣';
-
-  const stockMap = (window.APP_CONFIG && window.APP_CONFIG.stockMap) || {};
-  const count = Math.max(0, (stockMap[key] || 0) - ((cart[key] && cart[key].qty) || 0));
-  return count > 0 ? `（剩 ${count} 份）` : '（售罄）';
+function refreshPriceStock(cfg, released) {
+  const stock = window.APP_CONFIG?.stockMap || {};
+  document.querySelectorAll('#price-menu-container article').forEach((card, i) => {
+    let inSeason = false, hasStock = false;
+    for (const cat of 商品分類.slice(i * 2, i * 2 + 2)) {
+      const active = cfgNum(cfg, cat.priceKey) > 0;
+      if (active) inSeason = true;
+      for (const weight of cat.weights) {
+        const key = stockKeyOf(cat.name, weight);
+        const total = Number(stock[key]) || 0;
+        if (active && total > 0) hasStock = true;
+        const label = document.getElementById('pm-stock-' + key);
+        if (!label) continue; // 超過配送限重仍列入整批庫存
+        const left = Math.max(0, total - (cart[key]?.qty || 0));
+        const available = active && released && left > 0;
+        label.parentElement.classList.toggle('out', !active || (released && !left));
+        label.parentElement.classList.toggle('live', available && left <= 3);
+        label.parentElement.classList.toggle('plenty', available && left > 3);
+        label.textContent = !active ? '非產季' : !released ? '未開賣' :
+          !left ? (total > 0 ? '已加入購物車' : '售罄') :
+          (left <= 3 ? '僅剩 ' : '剩 ') + left + ' 份';
+      }
+    }
+    card.querySelector('.batch-sold').hidden = !released || !inSeason || hasStock;
+  });
 }
-
 
 // ========================================
 // 🛒 購物車
@@ -1799,10 +1814,9 @@ function updateStockDisplay() {
       const plusBtn = document.getElementById('plus-' + key);
       if (plusBtn) {plusBtn.disabled=remaining<=0; shopRow(plusBtn,usedQty,availableForRow(stockMap,key));}
 
-      const pmEl = document.getElementById('pm-stock-' + key);
-      if (pmEl) pmEl.innerText = priceMenuStockText(key, released);
     });
   });
+  refreshPriceStock(window.APP_CONFIG?.orderConfig || {}, released);
 }
 
 // 庫存被別人買走時，自動把購物車修正到還買得到的數量
@@ -4290,7 +4304,7 @@ function shopPage(step,back){
     }catch(_){}
   }
 }
-function shopPriceBoard(cfg,released){
+function shopPriceBoard(cfg){
   const active=m=>shippingSwitch[m]==='開'&&配送運費已設定_(m)
   if(!active(shopPriceMode))shopPriceMode=''
   const modes=['','post','711','blackcat'].filter(m=>!m||active(m))
@@ -4307,9 +4321,9 @@ function shopPriceBoard(cfg,released){
     const rows=cats[0].weights.map(w=>'<tr><th scope="row">'+w+' 斤裝</th>'+cats.map(c=>{
       const key=stockKeyOf(c.name,w)
       if(shopPriceMode&&w>限重表[shopPriceMode])return '<td>超過限重</td>'
-      return '<td><b>'+(unit(c)>0?'$'+(w*unit(c)+rate(w)).toLocaleString('zh-TW'):'—')+'</b><small id="pm-stock-'+key+'">'+priceMenuStockText(key,released)+'</small></td>'
+      return '<td><b>'+(unit(c)>0?'$'+(w*unit(c)+rate(w)).toLocaleString('zh-TW'):'—')+'</b><small id="pm-stock-'+key+'"></small></td>'
     }).join('')+'</tr>').join('')
-    return '<article class="info-block"><h3 class="price-title">🥑 '+title+'</h3><div class="product-divider"></div><table><thead><tr><th>規格</th>'+head+'</tr></thead><tbody>'+rows+'</tbody></table></article>'
+    return '<article class="info-block"><h3 class="price-title">🥑 '+title+'<span class="batch-sold" hidden>本批售罄</span></h3><table><thead><tr><th>規格</th>'+head+'</tr></thead><tbody>'+rows+'</tbody></table></article>'
   }
   document.querySelectorAll('#step3-price-list .shipping-method-block').forEach((b,i)=>b.hidden=!active(['post','711','blackcat'][i]))
   return block('當季酪梨',商品分類.slice(0,2))+block('平克頓 & 哈斯',商品分類.slice(2,4))
