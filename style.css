@@ -2869,6 +2869,8 @@ body[data-page="3"] .app-container{padding:18px 10px 4px!important;}
 @media(min-width:901px){
 body:is([data-page="3"],[data-page="4"],[data-page="5"]) :is(.main-wrapper,.app-container){max-width:1100px!important;width:100%}
 body[data-page="3"] :is(.main-wrapper,.app-container){max-width:990px!important}
+#price-menu-container{align-items:stretch;margin-bottom:18px}
+#price-menu-container + .info-block{max-width:none}
 #step5-payment-info[style*="block"]{display:grid!important;grid-template-columns:1.08fr 1fr;gap:14px 24px;align-items:start}
 #step5-payment-info>*{grid-column:1/-1}
 #step5-payment-info #order-summary-card{grid-column:1;margin:0;min-width:0}
