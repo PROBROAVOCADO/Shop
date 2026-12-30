@@ -2759,7 +2759,7 @@ select:focus, input:focus, textarea:focus {
 :is(#step2-varieties,#step3-price-list) > .button-group { max-width:620px; margin:30px auto }
 #varieties-container { text-align:left; overflow-wrap:anywhere }
 #varieties-container section p { white-space:pre-line }
-#varieties-container .stats { flex-wrap:wrap }
+
 #varieties-container article.no-photo { display:block }
 #varieties-container .no-photo section { margin:0 auto; max-width:660px }
 #varieties-container .no-photo small { display:flex }
@@ -2774,6 +2774,7 @@ select:focus, input:focus, textarea:focus {
  #step2-varieties > .button-group {padding-inline:20px}
 }
 
+
 #varieties-container article {display:grid;grid-template-columns:532px 1fr;gap:54px;align-items:center;padding:42px 0}
 #varieties-container article+article {border-top:1px solid var(--rule)}
 #varieties-container article:nth-of-type(even) {grid-template-columns:1fr 532px}
@@ -2785,8 +2786,6 @@ select:focus, input:focus, textarea:focus {
 #varieties-container h3 i {font:italic 22px Georgia;color:var(--avo-accent);letter-spacing:1px;margin-left:12px}
 #varieties-container small {font:bold 12px/1.4 Georgia;letter-spacing:2.5px;color:var(--clay-deep);display:flex;align-items:center;gap:12px}
 #varieties-container small:before {content:'';width:32px;height:1px;background:var(--avo-accent)}
-#varieties-container .stats {display:flex;gap:18px;align-items:center;color:#6d583e;font-size:14px;border-block:1px solid var(--rule);padding:9px 0;font-variant-numeric:tabular-nums}
-#varieties-container .stats span+span {border-left:1px solid var(--rule);padding-left:18px}
 #varieties-container section p {font-size:16px;line-height:1.9;letter-spacing:1px;margin:14px 0 10px;text-align:justify;text-wrap:pretty}
 #varieties-container details {font-size:15px;white-space:pre-line}
 #varieties-container summary {min-height:44px;cursor:pointer;font-weight:bold;display:inline-flex;color:#54703e;gap:10px;align-items:center}
@@ -2805,16 +2804,36 @@ select:focus, input:focus, textarea:focus {
 #varieties-container small {display:none}
 #varieties-container h3 {text-align:center;font-size:24px;margin:0 0 12px}
 #varieties-container h3 i {font-size:18px}
-#varieties-container .stats {font-size:13px;justify-content:center;gap:7px;letter-spacing:0;flex-wrap:wrap}
-#varieties-container .stats span+span {padding-left:7px}
 #varieties-container section p {font-size:15px;letter-spacing:.4px;margin:10px 0}}
 @media(max-width:767px){
 #varieties-container figure.variety-images {width:calc(100% - 82px)}
 #varieties-container section {width:calc(100% - 98px)}}
 @media(max-width:370px){
 #varieties-container section {padding:16px 12px;width:calc(100% - 86px)}
-#varieties-container .stats {gap:5px;font-size:12px}
-#varieties-container .stats span+span {padding-left:5px}}
+
+}
+#varieties-container .stats{display:grid;border-block:1px solid var(--rule);margin:0;font-variant-numeric:tabular-nums;grid-template-columns:1.18fr 1.24fr .94fr 1fr;gap:0;padding:13px 0;align-items:stretch}
+#varieties-container .stats div{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;letter-spacing:0;line-height:1.5}
+#varieties-container .stats div+div{border-left:1px solid var(--rule)}
+#varieties-container .stats dt{color:#856644;font-size:13px;font-weight:500;letter-spacing:1px}
+#varieties-container .stats dd{margin:0;font-size:15px;font-weight:500;overflow-wrap:anywhere;text-align:center;color:#3e4c33;line-height:25px}
+#varieties-container .stats .pill{border-radius:20px;background:rgba(117,151,75,.16);color:#43652a;padding:0 9px;font-size:14px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+#varieties-container .stats .pill.red{color:#a13d35;background:rgba(205,85,71,.13)}
+#varieties-container .stats .pill:before{content:'';background:currentColor;width:6px;height:6px;border-radius:50%}
+#step2-varieties .guide{font:400 14px/1.8 'Noto Sans TC';max-width:760px;margin:20px auto 0;color:#715c43;text-align:center;letter-spacing:.4px}
+@media(max-width:1080px){
+#varieties-container .stats{grid-template-columns:1fr 1fr;row-gap:12px}
+#varieties-container .stats div:nth-child(3){border:none}
+#varieties-container .stats div{gap:2px}
+#varieties-container .stats dd{font-size:14px}
+}
+@media(max-width:600px){
+#step2-varieties .guide{font-size:13px;padding:0 10px;text-wrap:balance}
+#varieties-container section{width:calc(100% - 62px);padding:19px 15px}
+#varieties-container figure.variety-images{width:calc(100% - 46px)}
+}
+@media(max-width:350px){#varieties-container .stats dd{font-size:13px}#varieties-container section{padding-inline:8px}}
+
 @media(prefers-reduced-motion:no-preference){@keyframes varietyArrive{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 #varieties-container article.in {animation:varietyArrive .52s ease-out}}
 

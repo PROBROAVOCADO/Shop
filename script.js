@@ -2016,6 +2016,14 @@ function varietyCardData(v) {
   };
 }
 
+function varietySkin(v, name) {
+  if (v.skin === '變色' || v.skin === '不變色') return v.skin;
+  const key = name.replace(/\s+/g, '');
+  if (['哈斯','十月紅'].includes(key)) return '變色';
+  if (['厚兒','秋可得','秋可','平克頓','露拉'].includes(key)) return '不變色';
+  return '';
+}
+
 function renderVarieties() {
   const root = document.getElementById('varieties-container');
   if (!root) return;
@@ -2087,10 +2095,20 @@ function renderVarieties() {
     add(section,'small',index);
     const title = add(section,'h3',item.name);
     if (item.english) add(title,'i',item.english);
-    const facts = [item.season,item.weight,item.fat && '脂肪 ' + item.fat].filter(Boolean);
-    if (facts.length) {
-      const row = add(section,'div','','stats');
-      facts.forEach(value => add(row,'span',value));
+    const skin = varietySkin(v, item.name);
+    const facts = [
+      ['產期', item.season.replace(/\s+/g, '')],
+      ['單果重量', item.weight],
+      ['粗脂肪', item.fat],
+      ['熟成果皮', skin, skin === '變色' ? 'pill red' : 'pill']
+    ];
+    if (facts.some(([, value]) => value)) {
+      const row = add(section,'dl','','stats');
+      for (const [label, value, cls] of facts) {
+        const field = add(row,'div');
+        add(field,'dt',label);
+        add(field,'dd',value || '—',value ? cls : '');
+      }
     }
     if (item.intro) add(section,'p',item.intro);
     if (item.body && item.body !== item.intro) {
